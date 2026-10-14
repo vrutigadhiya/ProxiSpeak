@@ -1,0 +1,41 @@
+import { Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
+import PersonAvatar from "./PersonAvatar";
+
+export default function OfficeCanvas({ people, position, onZoomIn, onZoomOut, onReset, onPersonClick }) {
+  return (
+    <section className="office-card">
+      <div className="office-toolbar">
+        <div className="office-title-group">
+          <span className="live-dot" />
+          <div><strong>Design Studio</strong><small>Main floor · Workspace 01</small></div>
+        </div>
+        <div className="map-toolbar-actions">
+          <div className="map-legend"><span><i className="legend-green" /> Teammates</span><span><i className="legend-purple" /> You</span></div>
+          <span className="toolbar-divider" />
+          <button className="map-icon-button" title="Reset view" onClick={onReset}><RotateCcw size={16} /></button>
+          <button className="map-icon-button" title="Fullscreen"><Maximize2 size={16} /></button>
+        </div>
+      </div>
+
+      <div className="office-floor">
+        <div className="floor-grid" />
+        <div className="floor-zone zone-meeting"><span className="zone-label">MEETING ROOM</span><div className="glass-wall" /><div className="meeting-table"><i /><i /><i /><i /><i /><i /></div></div>
+        <div className="floor-zone zone-focus"><span className="zone-label">QUIET ZONE</span><div className="focus-desk"><i /><i /></div><div className="focus-desk second"><i /><i /></div></div>
+        <div className="floor-zone zone-lounge"><span className="zone-label">COLLABORATION</span><div className="sofa"><i /><i /><i /></div><div className="coffee-table" /></div>
+        <div className="plant plant-a">✳</div><div className="plant plant-b">✳</div><div className="plant plant-c">✳</div>
+        <div className="room-divider divider-a" /><div className="room-divider divider-b" />
+        {people.map((person) => <PersonAvatar key={person.id} person={person} isYou={person.isYou} onClick={() => onPersonClick?.(person)} />)}
+        <div className="floor-caption"><span className="caption-key">⌘</span> Move with <b>W A S D</b> or arrow keys</div>
+        <div className="zoom-controls">
+          <button onClick={onZoomIn} aria-label="Zoom in"><Plus size={16} /></button>
+          <button onClick={onZoomOut} aria-label="Zoom out"><Minus size={16} /></button>
+        </div>
+      </div>
+      <div className="office-footer">
+        <div className="footer-status"><span className="status-dot" /><span><strong>{people.length} people</strong> in this space</span></div>
+        <div className="movement-keys"><span>W</span><span>A</span><span>S</span><span>D</span></div>
+        <span className="footer-note">Your position is local preview</span>
+      </div>
+    </section>
+  );
+}
