@@ -8,6 +8,14 @@ require("dotenv").config();
 const app = express();
 const server = http.createServer(app);
 
+app.use(
+  cors({
+    origin: "http://localhost:5173",
+  })
+);
+
+app.use(express.json());
+
 const io = new Server(server, {
   cors: {
     origin: "http://localhost:5173",
@@ -15,60 +23,75 @@ const io = new Server(server, {
   },
 });
 
-app.use(cors());
-app.use(express.json());
+const PORT = process.env.PORT || 5000;
+const users = new Map();
+
+app.get("/", (req, res) => {
+  res.send("ProxiSpeak backend is running!");
+});
 
 app.get("/api/health", (req, res) => {
-  res.json({ message: "ProxiSpeak backend is running" });
+  res.json({
+    message: "ProxiSpeak backend is running",
+    status: "OK",
+  });
 });
 
 io.on("connection", (socket) => {
-  console.log("Client connected:", socket.id);
+  console.log("User connected:", socket.id);
 
-  // Join the shared virtual office
-  socket.join("virtual-office");
-
-  // Tell the other users when someone joins
-  socket.to("virtual-office").emit("user-joined", {
+  const user = {
     id: socket.id,
+    name: `Guest ${socket.id.slice(0, 4)}`,
     x: 50,
     y: 50,
-  });
+    micOn: false,
+  };
 
-  // Receive and broadcast avatar position updates
+  users.set(socket.id, user);
+  socket.join("virtual-office");
+
+  socket.emit("office-users", Array.from(users.values()));
+
+  socket.to("virtual-office").emit("user-joined", user);
+
   socket.on("move", (position) => {
     if (
       !position ||
-      typeof position.x !== "number" ||
-      typeof position.y !== "number" ||
       !Number.isFinite(position.x) ||
       !Number.isFinite(position.y)
     ) {
       return;
     }
 
-    const safePosition = {
-      x: Math.max(0, Math.min(100, position.x)),
-      y: Math.max(0, Math.min(100, position.y)),
-    };
+    user.x = Math.max(0, Math.min(100, position.x));
+    user.y = Math.max(0, Math.min(100, position.y));
 
     socket.to("virtual-office").emit("user-moved", {
       id: socket.id,
-      ...safePosition,
+      x: user.x,
+      y: user.y,
+    });
+  });
+
+  socket.on("mic-status", (micOn) => {
+    user.micOn = Boolean(micOn);
+
+    socket.to("virtual-office").emit("user-mic-status", {
+      id: socket.id,
+      micOn: user.micOn,
     });
   });
 
   socket.on("disconnect", () => {
-    console.log("Client disconnected:", socket.id);
+    users.delete(socket.id);
 
-    io.to("virtual-office").emit("user-left", {
-      id: socket.id,
-    });
+    socket.to("virtual-office").emit("user-left", socket.id);
+
+    console.log("User disconnected:", socket.id);
   });
 });
 
-const PORT = process.env.PORT || 5000;
-
 server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  console.log(`ProxiSpeak backend running on port ${PORT}`);
 });
