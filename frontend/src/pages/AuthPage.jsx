@@ -12,11 +12,13 @@ export default function AuthPage({ onAuthenticated }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   
 async function handleSubmit(event) {
   event.preventDefault();
   setError("");
+  setSuccess("");
 
   if (isRegister && name.trim().length < 2) {
     setError("Please enter your name.");
@@ -36,38 +38,36 @@ async function handleSubmit(event) {
   setLoading(true);
 
   try {
-    const result = isRegister
-      ? await registerUser({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-        })
-      : await loginUser({
-          email: email.trim(),
-          password,
-        });
+    if (isRegister) {
+      const result = await registerUser({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      });
 
-    if (!result.token || !result.user) {
-      throw new Error("The server returned an invalid response.");
+      if (!result.user) {
+        throw new Error("The server returned an invalid registration response.");
+      }
+
+      // Registration does not log the user in. Switch to the login form.
+      setIsRegister(false);
+      setName("");
+      setPassword("");
+      setSuccess("Account created successfully! Please sign in.");
+      return;
     }
 
-    if (isRegister) {
-  // Registration successful: return to the login form.
-  setIsRegister(false);
-  setName("");
-  setPassword("");
-  setError("Account created successfully! Please sign in.");
-} else {
-  // Login successful: save the session and open the dashboard.
-  localStorage.setItem("proxispeak_token", result.token);
-  localStorage.setItem(
-    "proxispeak_user",
-    JSON.stringify(result.user)
-  );
+    const result = await loginUser({
+      email: email.trim(),
+      password,
+    });
 
-  onAuthenticated();
-}
+    if (!result.token || !result.user) {
+      throw new Error("The server returned an invalid login response.");
+    }
 
+    localStorage.setItem("proxispeak_token", result.token);
+    localStorage.setItem("proxispeak_user", JSON.stringify(result.user));
     onAuthenticated();
   } catch (err) {
     setError(err.message || "Unable to connect to the server.");
@@ -168,10 +168,11 @@ async function handleSubmit(event) {
             </label>
 
             {error && <p className="auth-error" role="alert">{error}</p>}
+            {success && <p className="auth-success" role="status">{success}</p>}
 
-            <button className="auth-submit" type="submit">
-              {isRegister ? "Create account" : "Sign in"}
-              <ArrowRight size={18} />
+            <button className="auth-submit" type="submit" disabled={loading}>
+              {loading ? "Please wait..." : isRegister ? "Create account" : "Sign in"}
+              {!loading && <ArrowRight size={18} />}
             </button>
           </form>
 
@@ -185,6 +186,7 @@ async function handleSubmit(event) {
               onClick={() => {
                 setIsRegister((v) => !v);
                 setError("");
+                setSuccess("");
               }}
             >
               {isRegister ? "Sign in" : "Create an account"}

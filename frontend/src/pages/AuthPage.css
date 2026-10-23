@@ -290,3 +290,15 @@
     font-size: 28px;
   }
 }
+
+.auth-success {
+  margin: 0;
+  color: #9ce6bd;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.auth-submit:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}

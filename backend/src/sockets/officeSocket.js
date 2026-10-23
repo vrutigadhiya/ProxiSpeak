@@ -31,7 +31,7 @@ function registerOfficeSocket(io) {
 
     socket.on("disconnect", () => {
       onlineUsers.delete(socket.id);
-      socket.to("virtual-office").emit("user-left", socket.id);
+      socket.to("virtual-office").emit("user-left", { id: socket.id });
       console.log("User disconnected:", socket.id);
     });
   });
