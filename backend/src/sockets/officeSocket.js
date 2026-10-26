@@ -1,38 +1,78 @@
 function registerOfficeSocket(io) {
   const onlineUsers = new Map();
 
-  io.on("connection", socket => {
-    console.log("User connected:", socket.id);
+  io.on("connection", (socket) => {
+    // Get the user's display name from the frontend.
+    const displayName =
+      typeof socket.handshake.auth?.name === "string"
+        ? socket.handshake.auth.name.trim().slice(0, 60)
+        : "";
+
     const user = {
-      id: socket.id, name: `Guest ${socket.id.slice(0, 4)}`,
-      x: 50, y: 50, micOn: false
+      id: socket.id,
+      name: displayName || `Guest ${socket.id.slice(0, 4)}`,
+      role: "Workspace member",
+      x: 48,
+      y: 62,
+      micOn: false,
     };
 
+    console.log(`${user.name} connected:`, socket.id);
+
+    // Save the connected user.
     onlineUsers.set(socket.id, user);
+
+    // Join the virtual office.
     socket.join("virtual-office");
-    socket.emit("office-users", Array.from(onlineUsers.values()));
+
+    // Send the current online users to the new connection.
+    socket.emit(
+      "office-users",
+      Array.from(onlineUsers.values())
+    );
+
+    // Notify everyone else that this user has joined.
     socket.to("virtual-office").emit("user-joined", user);
 
-    socket.on("move", position => {
-      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return;
+    // Synchronize movement.
+    socket.on("move", (position) => {
+      if (
+        !position ||
+        !Number.isFinite(position.x) ||
+        !Number.isFinite(position.y)
+      ) {
+        return;
+      }
+
       user.x = Math.max(0, Math.min(100, position.x));
       user.y = Math.max(0, Math.min(100, position.y));
+
       socket.to("virtual-office").emit("user-moved", {
-        id: socket.id, x: user.x, y: user.y
+        id: socket.id,
+        x: user.x,
+        y: user.y,
       });
     });
 
-    socket.on("mic-status", micOn => {
+    // Synchronize microphone status.
+    socket.on("mic-status", (micOn) => {
       user.micOn = Boolean(micOn);
+
       socket.to("virtual-office").emit("user-mic-status", {
-        id: socket.id, micOn: user.micOn
+        id: socket.id,
+        micOn: user.micOn,
       });
     });
 
+    // Remove disconnected users.
     socket.on("disconnect", () => {
       onlineUsers.delete(socket.id);
-      socket.to("virtual-office").emit("user-left", { id: socket.id });
-      console.log("User disconnected:", socket.id);
+
+      socket.to("virtual-office").emit("user-left", {
+        id: socket.id,
+      });
+
+      console.log(`${user.name} disconnected:`, socket.id);
     });
   });
 }
