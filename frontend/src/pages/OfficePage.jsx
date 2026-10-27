@@ -1,24 +1,147 @@
-import { AudioLines, CalendarDays, Users, Zap } from "lucide-react";
+import { AudioLines, Users, Zap } from "lucide-react";
 import OfficeCanvas from "../components/OfficeCanvas";
 import StatCard from "../components/StatCard";
 
-export default function OfficePage({ people, position, onZoomIn, onZoomOut, onReset, onPersonClick }) {
-  const onlineCount = people.filter((p) => p.online !== false).length;
+export default function OfficePage({
+  people = [],
+  position,
+  teamMemberCount = 0,
+  onZoomIn,
+  onZoomOut,
+  onReset,
+  onPersonClick,
+}) {
+  // Count users currently connected to the office.
+  const onlineCount = people.filter(
+    (person) => person.online === true
+  ).length;
+
+  // Count users whose microphones are enabled.
+  // This is a microphone-status count, not a voice-session count.
+  const microphoneCount = people.filter(
+    (person) =>
+      person.online === true && person.micOn === true
+  ).length;
+
   return (
     <div className="page-content">
-      <section className="welcome-row">
-        <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR WORKSPACE</div><h1>Your space to <span>connect.</span></h1><p>A little closer, a little more connected. Welcome to your virtual office.</p></div>
-        <div className="welcome-actions"><button className="secondary-button"><CalendarDays size={16} /> Schedule a meetup</button><button className="primary-button"><Users size={16} /> Invite teammates <span>↗</span></button></div>
-      </section>
+      {/* Real workspace statistics */}
       <div className="stats-grid">
-        <StatCard icon={Users} label="Team members" value="12" detail="Across your workspace" tone="purple" />
-        <StatCard icon={Zap} label="Online right now" value={String(onlineCount).padStart(2, "0")} detail="Ready to collaborate" tone="green" />
-        <StatCard icon={AudioLines} label="Active conversations" value="03" detail="In different spaces" tone="orange" />
+        <StatCard
+          icon={Users}
+          label="Team members"
+          value={String(teamMemberCount)}
+          detail="Registered users"
+          tone="purple"
+        />
+
+        <StatCard
+          icon={Zap}
+          label="Online right now"
+          value={String(onlineCount).padStart(2, "0")}
+          detail="Currently connected"
+          tone="green"
+        />
+
+        <StatCard
+          icon={AudioLines}
+          label="Microphones on"
+          value={String(microphoneCount).padStart(2, "0")}
+          detail="Online users with mic enabled"
+          tone="orange"
+        />
       </div>
-      <OfficeCanvas people={people} position={position} onZoomIn={onZoomIn} onZoomOut={onZoomOut} onReset={onReset} onPersonClick={onPersonClick} />
+
+      {/* Virtual office */}
+      <OfficeCanvas
+        people={people}
+        position={position}
+        onZoomIn={onZoomIn}
+        onZoomOut={onZoomOut}
+        onReset={onReset}
+        onPersonClick={onPersonClick}
+      />
+
+      {/* Live workspace activity */}
       <div className="below-grid">
-        <section className="tip-card"><div className="tip-art"><AudioLines size={25} /></div><div><span className="card-kicker">A LITTLE TIP</span><h3>Conversations happen naturally.</h3><p>Move closer to a teammate to start a spontaneous conversation. Proximity audio is coming soon.</p></div><span className="tip-spark">✦</span></section>
-        <section className="activity-card"><div className="section-heading"><div><span className="card-kicker">WORKSPACE PULSE</span><h3>Who's around</h3></div><button className="text-button">View all <span>→</span></button></div><div className="activity-list">{people.slice(0, 3).map((p) => <div className="activity-person" key={p.id}><div className="mini-person" style={{ background: p.color || "#d9c7ff" }}>{p.name.split(" ").map(x => x[0]).join("")}</div><div className="activity-copy"><strong>{p.name}</strong><small>{p.isYou ? "You · In the office" : p.role || "Team member"}</small></div><span className={`online-pill ${p.online === false ? "offline" : ""}`}><i />{p.online === false ? "Away" : "Online"}</span></div>)}</div></section>
+        <section className="tip-card">
+          <div className="tip-art">
+            <AudioLines size={25} />
+          </div>
+
+          <div>
+            <span className="card-kicker">
+              WORKSPACE TIP
+            </span>
+
+            <h3>Connect with your teammates.</h3>
+
+            <p>
+              See who is online and move around the
+              virtual office to interact with your team.
+            </p>
+          </div>
+
+          <span className="tip-spark">✦</span>
+        </section>
+
+        <section className="activity-card">
+          <div className="section-heading">
+            <div>
+              <span className="card-kicker">
+                LIVE ACTIVITY
+              </span>
+
+              <h3>Who's online</h3>
+            </div>
+
+            <span>{onlineCount} online</span>
+          </div>
+
+          {onlineCount === 0 ? (
+            <p>No users are currently connected.</p>
+          ) : (
+            <div className="activity-list">
+              {people
+                .filter((person) => person.online === true)
+                .map((person) => (
+                  <div
+                    className="activity-person"
+                    key={person.id}
+                  >
+                    <div
+                      className="mini-person"
+                      style={{
+                        background: person.color || "#d9c7ff",
+                      }}
+                    >
+                      {(person.name || "User")
+                        .split(" ")
+                        .map((part) => part[0])
+                        .join("")
+                        .slice(0, 2)
+                        .toUpperCase()}
+                    </div>
+
+                    <div className="activity-copy">
+                      <strong>{person.name || "User"}</strong>
+
+                      <small>
+                        {person.isYou
+                          ? "You · In the office"
+                          : person.role || "Team member"}
+                      </small>
+                    </div>
+
+                    <span className="online-pill">
+                      <i />
+                      Online
+                    </span>
+                  </div>
+                ))}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

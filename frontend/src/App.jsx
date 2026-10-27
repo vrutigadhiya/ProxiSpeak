@@ -1,6 +1,13 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
 import { Users } from "lucide-react";
+import { getUsers } from "./services/users";
 
 import Sidebar from "./components/Sidebar";
 import Topbar from "./components/Topbar";
@@ -15,61 +22,138 @@ import AuthPage from "./pages/AuthPage";
 import socket from "./services/socket";
 import "./App.css";
 
-const demoPeople = [
-  {
-    id: "alex",
-    name: "Alex Morgan",
-    role: "Product Designer",
-    x: 29,
-    y: 37,
-    color: "#f1c3a5",
-    online: true,
-  },
-  {
-    id: "sarah",
-    name: "Sarah Chen",
-    role: "Frontend Developer",
-    x: 69,
-    y: 34,
-    color: "#d5c6ff",
-    online: true,
-  },
-  {
-    id: "david",
-    name: "David Kim",
-    role: "Backend Developer",
-    x: 77,
-    y: 70,
-    color: "#b9d9ff",
-    online: true,
-  },
-];
+// Safely read the signed-in user's details.
+function getStoredUser() {
+  try {
+    const user = localStorage.getItem("proxispeak_user");
+    return user ? JSON.parse(user) : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function App() {
-  const [authenticated, setAuthenticated] = useState(false);
+  // Current signed-in user.
+  const [currentUser, setCurrentUser] = useState(getStoredUser);
+
+  // Check whether the user is authenticated.
+  const [authenticated, setAuthenticated] = useState(() => {
+    return Boolean(
+      localStorage.getItem("proxispeak_token") &&
+        getStoredUser()
+    );
+  });
+
+  // Registered team members from the backend.
+  const [teamMemberCount, setTeamMemberCount] = useState(0);
+
+  // Application state.
   const [activePage, setActivePage] = useState("Office");
-  const [position, setPosition] = useState({ x: 48, y: 62 });
+
+  const [position, setPosition] = useState({
+    x: 48,
+    y: 62,
+  });
+
   const [micOn, setMicOn] = useState(false);
+
   const [connectionStatus, setConnectionStatus] =
-    useState("Connecting...");
+    useState("Disconnected");
+
+  // Only users received from Socket.IO are included.
   const [remoteUsers, setRemoteUsers] = useState([]);
+
   const [zoom, setZoom] = useState(1);
 
-  // Socket.IO connection and office events
+  // Keep the latest position and microphone state available
+  // when the socket connects or reconnects.
+  const positionRef = useRef(position);
+  const micRef = useRef(micOn);
+
   useEffect(() => {
+    positionRef.current = position;
+  }, [position]);
+
+  useEffect(() => {
+    micRef.current = micOn;
+  }, [micOn]);
+
+  // Fetch the real registered team-member count.
+  useEffect(() => {
+    if (!authenticated) {
+      setTeamMemberCount(0);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function loadTeamMembers() {
+      try {
+        const data = await getUsers();
+
+        if (!cancelled) {
+          setTeamMemberCount(
+            data.count ?? data.users?.length ?? 0
+          );
+        }
+      } catch (error) {
+        console.error(
+          "Failed to load team members:",
+          error.message
+        );
+      }
+    }
+
+    loadTeamMembers();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authenticated]);
+
+  // Connect to the virtual office only after sign-in.
+  useEffect(() => {
+    if (!authenticated || !currentUser) {
+      socket.disconnect();
+
+      setConnectionStatus("Disconnected");
+      setRemoteUsers([]);
+
+      return;
+    }
+
+    // Send the signed-in user's name to the backend.
+    socket.auth = {
+      name: currentUser.name || "Guest",
+    };
+
+    // Socket connected successfully.
     const onConnect = () => {
       setConnectionStatus("Connected");
+
+      // Share the current position and microphone status.
+      socket.emit("move", positionRef.current);
+      socket.emit("mic-status", micRef.current);
     };
 
+    // Socket connection error.
     const onConnectError = (error) => {
-      console.error("Socket connection failed:", error.message);
+      console.error(
+        "Socket connection failed:",
+        error.message
+      );
+
       setConnectionStatus("Offline");
+      setRemoteUsers([]);
     };
 
+    // Socket disconnected.
     const onDisconnect = () => {
       setConnectionStatus("Disconnected");
+      setRemoteUsers([]);
     };
 
+    // Receive currently connected office users.
     const onOfficeUsers = (users) => {
       if (!Array.isArray(users)) return;
 
@@ -79,63 +163,108 @@ export default function App() {
           .map((user) => ({
             ...user,
             name: user.name || "Guest",
+            role: user.role || "Workspace member",
             color: "#b7d9cb",
             online: true,
+            micOn: Boolean(user.micOn),
           }))
       );
     };
 
+    // A new teammate joined the office.
     const onUserJoined = (user) => {
-      if (!user?.id || user.id === socket.id) return;
+      if (!user?.id || user.id === socket.id) {
+        return;
+      }
 
-      setRemoteUsers((current) =>
-        current.some((person) => person.id === user.id)
-          ? current
-          : [
-              ...current,
-              {
-                ...user,
-                name: user.name || "Guest",
-                role: user.role || "Teammate",
-                color: "#b7d9cb",
-                online: true,
-              },
-            ]
-      );
+      setRemoteUsers((currentUsers) => {
+        const existingUser = currentUsers.some(
+          (person) => person.id === user.id
+        );
+
+        // Update the user if already in the list.
+        if (existingUser) {
+          return currentUsers.map((person) =>
+            person.id === user.id
+              ? {
+                  ...person,
+                  ...user,
+                  name: user.name || person.name || "Guest",
+                  role:
+                    user.role ||
+                    person.role ||
+                    "Workspace member",
+                  color: person.color || "#b7d9cb",
+                  online: true,
+                  micOn:
+                    user.micOn === undefined
+                      ? Boolean(person.micOn)
+                      : Boolean(user.micOn),
+                }
+              : person
+          );
+        }
+
+        // Add the newly connected teammate.
+        return [
+          ...currentUsers,
+          {
+            ...user,
+            name: user.name || "Guest",
+            role: user.role || "Workspace member",
+            color: "#b7d9cb",
+            online: true,
+            micOn: Boolean(user.micOn),
+          },
+        ];
+      });
     };
 
-    const onUserMoved = (user) => {
-      if (!user?.id) return;
+    // Update a teammate's position.
+    const onUserMoved = (data) => {
+      if (!data?.id) return;
 
-      setRemoteUsers((current) =>
-        current.map((person) =>
-          person.id === user.id
-            ? { ...person, x: user.x, y: user.y }
+      setRemoteUsers((currentUsers) =>
+        currentUsers.map((person) =>
+          person.id === data.id
+            ? {
+                ...person,
+                x: data.x,
+                y: data.y,
+              }
             : person
         )
       );
     };
 
+    // Remove a teammate when they disconnect.
     const onUserLeft = (data) => {
       if (!data?.id) return;
 
-      setRemoteUsers((current) =>
-        current.filter((person) => person.id !== data.id)
+      setRemoteUsers((currentUsers) =>
+        currentUsers.filter(
+          (person) => person.id !== data.id
+        )
       );
     };
 
+    // Update a teammate's microphone status.
     const onMicStatus = (data) => {
       if (!data?.id) return;
 
-      setRemoteUsers((current) =>
-        current.map((person) =>
+      setRemoteUsers((currentUsers) =>
+        currentUsers.map((person) =>
           person.id === data.id
-            ? { ...person, micOn: data.micOn }
+            ? {
+                ...person,
+                micOn: Boolean(data.micOn),
+              }
             : person
         )
       );
     };
 
+    // Register Socket.IO event listeners.
     socket.on("connect", onConnect);
     socket.on("connect_error", onConnectError);
     socket.on("disconnect", onDisconnect);
@@ -145,8 +274,11 @@ export default function App() {
     socket.on("user-left", onUserLeft);
     socket.on("user-mic-status", onMicStatus);
 
+    // Connect to the backend.
     socket.connect();
 
+    // Remove listeners when the component unmounts
+    // or the authentication state changes.
     return () => {
       socket.off("connect", onConnect);
       socket.off("connect_error", onConnectError);
@@ -159,50 +291,60 @@ export default function App() {
 
       socket.disconnect();
     };
-  }, []);
+  }, [authenticated, currentUser]);
 
-  // Combine demo users, remote users, and the current user
+  // Display connected teammates and the current user.
+  // No hardcoded demo teammates are added.
   const people = useMemo(
     () => [
-      ...demoPeople,
       ...remoteUsers,
       {
         id: "you",
-        name: "Vruti Gadhiya",
+        name: currentUser?.name || "You",
         role: "You · Workspace member",
         x: position.x,
         y: position.y,
         color: "#7660dc",
-        online: true,
+        online: connectionStatus === "Connected",
         isYou: true,
         micOn,
       },
     ],
-    [position, remoteUsers, micOn]
+    [
+      currentUser,
+      position,
+      remoteUsers,
+      micOn,
+      connectionStatus,
+    ]
   );
 
-  // Keyboard movement: arrow keys or W, A, S, D
+  // Move your character with arrow keys or W, A, S, D.
   useEffect(() => {
     function handleKeyDown(event) {
-      // Prevent errors if an unexpected event is received.
-      if (!event || typeof event.key !== "string") return;
+      if (!event || typeof event.key !== "string") {
+        return;
+      }
 
       const key = event.key.toLowerCase();
 
       const keyMap = {
         arrowup: [0, -2],
         w: [0, -2],
+
         arrowdown: [0, 2],
         s: [0, 2],
+
         arrowleft: [-2, 0],
         a: [-2, 0],
+
         arrowright: [2, 0],
         d: [2, 0],
       };
 
       if (!keyMap[key]) return;
 
-      // Don't move the character while typing in a form.
+      // Do not move the character while typing in a form.
       if (
         event.target instanceof HTMLElement &&
         (
@@ -217,112 +359,173 @@ export default function App() {
 
       event.preventDefault();
 
-      setPosition((current) => {
-        const next = {
+      setPosition((currentPosition) => {
+        const nextPosition = {
           x: Math.max(
             5,
-            Math.min(95, current.x + keyMap[key][0])
+            Math.min(
+              95,
+              currentPosition.x + keyMap[key][0]
+            )
           ),
+
           y: Math.max(
             12,
-            Math.min(88, current.y + keyMap[key][1])
+            Math.min(
+              88,
+              currentPosition.y + keyMap[key][1]
+            )
           ),
         };
 
+        // Share movement with connected teammates.
         if (socket.connected) {
-          socket.emit("move", next);
+          socket.emit("move", nextPosition);
         }
 
-        return next;
+        return nextPosition;
       });
     }
 
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener(
+        "keydown",
+        handleKeyDown
+      );
     };
   }, []);
 
-  // Microphone toggle
+  // Toggle the microphone status.
   const toggleMic = useCallback(() => {
-    setMicOn((current) => {
-      const next = !current;
+    setMicOn((currentStatus) => {
+      const nextStatus = !currentStatus;
 
+      // Share microphone status with the backend.
       if (socket.connected) {
-        socket.emit("mic-status", next);
+        socket.emit("mic-status", nextStatus);
       }
 
-      return next;
+      return nextStatus;
     });
   }, []);
 
-  // Reset character position and zoom
+  // Reset character position and zoom.
   const resetPosition = useCallback(() => {
-    const start = { x: 48, y: 62 };
+    const startPosition = {
+      x: 48,
+      y: 62,
+    };
 
-    setPosition(start);
+    setPosition(startPosition);
 
     if (socket.connected) {
-      socket.emit("move", start);
+      socket.emit("move", startPosition);
     }
 
     setZoom(1);
   }, []);
 
+  // Log out of the application.
+const handleLogout = useCallback(() => {
+  // 1. Disconnect the user from real-time communication
+  socket.disconnect();
+
+  // 2. Remove authentication data
+  localStorage.removeItem("proxispeak_token");
+  localStorage.removeItem("proxispeak_user");
+
+  // 3. Clear user and online presence data
+  setRemoteUsers([]);
+  setTeamMemberCount(0);
+  setCurrentUser(null);
+
+  // 4. Reset authentication and connection state
+  setAuthenticated(false);
+  setConnectionStatus("Disconnected");
+
+  // 5. Reset the application UI
+  setActivePage("Office");
+  setMicOn(false);
+}, []);
+
   // Show authentication page before the dashboard.
-  // The API must be connected in AuthPage.jsx for real login.
   if (!authenticated) {
     return (
       <AuthPage
-        onAuthenticated={() => setAuthenticated(true)}
+        onAuthenticated={() => {
+          setCurrentUser(getStoredUser());
+          setAuthenticated(true);
+        }}
       />
     );
   }
 
-  const title =
-    activePage === "Office" ? "Virtual Office" : activePage;
+  // Current page title.
+  const pageTitles = {
+  Office: "Virtual Office",
+  People: "People",
+  Messages: "Messages",
+  Settings: "Settings",
+  Help: "Help Center",
+};
+
+const title = pageTitles[activePage] || "Virtual Office";
 
   return (
     <div className="app-shell">
+      {/* Sidebar navigation */}
       <Sidebar
-        activePage={activePage}
-        onNavigate={setActivePage}
-      />
+  activePage={activePage}
+  onNavigate={setActivePage}
+  onLogout={handleLogout}
+/>
 
       <main className="main-content">
+        {/* Top navigation bar */}
         <Topbar
           title={title}
           status={connectionStatus}
         />
 
+        {/* Virtual office */}
         {activePage === "Office" && (
           <OfficePage
             people={people}
             position={position}
+            teamMemberCount={teamMemberCount}
             onZoomIn={() =>
-              setZoom((current) =>
-                Math.min(1.2, current + 0.05)
+              setZoom((currentZoom) =>
+                Math.min(1.2, currentZoom + 0.05)
               )
             }
             onZoomOut={() =>
-              setZoom((current) =>
-                Math.max(0.9, current - 0.05)
+              setZoom((currentZoom) =>
+                Math.max(0.9, currentZoom - 0.05)
               )
             }
             onReset={resetPosition}
-            onPersonClick={(person) =>
-              console.log("Selected teammate:", person.name)
-            }
+            onPersonClick={(person) => {
+              console.log(
+                "Selected teammate:",
+                person.name
+              );
+            }}
           />
         )}
 
+        {/* People page */}
         {activePage === "People" && (
           <PeoplePage people={people} />
         )}
 
-        {activePage === "Settings" && <SettingsPage />}
+        {/* Settings page */}
+        {activePage === "Settings" && (
+          <SettingsPage />
+        )}
 
+        {/* Messages and Help pages */}
         {(activePage === "Messages" ||
           activePage === "Help") && (
           <PlaceholderPage
@@ -331,6 +534,7 @@ export default function App() {
           />
         )}
 
+        {/* Footer */}
         <footer className="app-footer">
           <span>© 2026 ProxiSpeak</span>
 
@@ -343,9 +547,17 @@ export default function App() {
             <Users size={13} />
             Workspace preview
           </span>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+          >
+            Log out
+          </button>
         </footer>
       </main>
 
+      {/* Microphone controls */}
       <VoiceDock
         micOn={micOn}
         onToggleMic={toggleMic}
