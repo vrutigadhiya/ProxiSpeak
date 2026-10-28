@@ -50,6 +50,14 @@ export default function App() {
   // Application state.
   const [activePage, setActivePage] = useState("Office");
 
+  // Restore the saved theme when the app loads.
+  useEffect(() => {
+    const savedTheme =
+      localStorage.getItem("proxispeak_theme") || "light";
+
+    document.documentElement.dataset.theme = savedTheme;
+  }, []);
+
   const [position, setPosition] = useState({
     x: 48,
     y: 62,
@@ -428,27 +436,27 @@ export default function App() {
   }, []);
 
   // Log out of the application.
-const handleLogout = useCallback(() => {
-  // 1. Disconnect the user from real-time communication
-  socket.disconnect();
+  const handleLogout = useCallback(() => {
+    // Disconnect the user from real-time communication.
+    socket.disconnect();
 
-  // 2. Remove authentication data
-  localStorage.removeItem("proxispeak_token");
-  localStorage.removeItem("proxispeak_user");
+    // Remove authentication data.
+    localStorage.removeItem("proxispeak_token");
+    localStorage.removeItem("proxispeak_user");
 
-  // 3. Clear user and online presence data
-  setRemoteUsers([]);
-  setTeamMemberCount(0);
-  setCurrentUser(null);
+    // Clear user and online presence data.
+    setRemoteUsers([]);
+    setTeamMemberCount(0);
+    setCurrentUser(null);
 
-  // 4. Reset authentication and connection state
-  setAuthenticated(false);
-  setConnectionStatus("Disconnected");
+    // Reset authentication and connection state.
+    setAuthenticated(false);
+    setConnectionStatus("Disconnected");
 
-  // 5. Reset the application UI
-  setActivePage("Office");
-  setMicOn(false);
-}, []);
+    // Reset the application UI.
+    setActivePage("Office");
+    setMicOn(false);
+  }, []);
 
   // Show authentication page before the dashboard.
   if (!authenticated) {
@@ -464,23 +472,23 @@ const handleLogout = useCallback(() => {
 
   // Current page title.
   const pageTitles = {
-  Office: "Virtual Office",
-  People: "People",
-  Messages: "Messages",
-  Settings: "Settings",
-  Help: "Help Center",
-};
+    Office: "Virtual Office",
+    People: "People",
+    Messages: "Messages",
+    Settings: "Settings",
+    Help: "Help Center",
+  };
 
-const title = pageTitles[activePage] || "Virtual Office";
+  const title = pageTitles[activePage] || "Virtual Office";
 
   return (
     <div className="app-shell">
       {/* Sidebar navigation */}
       <Sidebar
-  activePage={activePage}
-  onNavigate={setActivePage}
-  onLogout={handleLogout}
-/>
+        activePage={activePage}
+        onNavigate={setActivePage}
+        onLogout={handleLogout}
+      />
 
       <main className="main-content">
         {/* Top navigation bar */}
@@ -547,13 +555,6 @@ const title = pageTitles[activePage] || "Virtual Office";
             <Users size={13} />
             Workspace preview
           </span>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-          >
-            Log out
-          </button>
         </footer>
       </main>
 

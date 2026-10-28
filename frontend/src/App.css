@@ -191,16 +191,6 @@
   overflow: hidden;
 }
 
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  height: 100vh;
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  box-sizing: border-box;
-}
 
 .sidebar-spacer {
   flex: 1;
@@ -272,7 +262,7 @@
   box-sizing: border-box;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(100deg, #13a8e5, #16b4c0);
+  background: linear-gradient(100deg, #8b78e8, #7058d6);
   color: #fff;
   font-family: inherit;
   font-size: 14px;
@@ -283,8 +273,8 @@
 
 .sidebar-logout:hover {
   transform: translateY(-1px);
-  box-shadow: 0 5px 14px #13a8e538;
-  filter: brightness(1.04);
+  box-shadow: 0 5px 14px #7660dc38;
+  background: linear-gradient(100deg, #7965dc, #6149c5);
 }
 
 .sidebar-logout:active {
@@ -292,7 +282,7 @@
 }
 
 .sidebar-logout:focus-visible {
-  outline: 3px solid #13a8e559;
+  outline: 3px solid #7660dc59;
   outline-offset: 3px;
 }
 
@@ -2172,11 +2162,51 @@
   font-size: 12px;
 }
 
+/* ON/OFF toggle switch */
 .settings-toggle input {
-  width: 17px;
-  height: 17px;
-  accent-color: #7660dc;
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  border: none;
+  border-radius: 999px;
+  background: #d8d6e3;
   cursor: pointer;
+  transition: background 0.25s ease;
+}
+
+.settings-toggle input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #26253b25;
+  transition: transform 0.25s ease;
+}
+
+.settings-toggle input:checked {
+  background: #7660dc;
+}
+
+.settings-toggle input:checked::before {
+  transform: translateX(20px);
+}
+
+.settings-toggle input:focus-visible {
+  outline: 3px solid #7660dc55;
+  outline-offset: 3px;
+}
+
+.settings-toggle input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .settings-coming-soon {
@@ -2227,33 +2257,574 @@ html[data-theme="dark"] .settings-notice {
   }
 }
 
-/* Attractive light lavender scrollbars */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #c9bdf5 #f8f7fd;
+/* ========================================
+   PROXISPEAK — FULL WEBSITE DARK MODE
+======================================== */
+
+html[data-theme="dark"] body {
+  background: #191824;
+  color: #f1efff;
 }
 
-/* Chrome, Edge, and Safari */
-*::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+html[data-theme="dark"] .app-shell {
+  background: #191824;
+  color: #f1efff;
 }
 
-*::-webkit-scrollbar-track {
-  background: #f8f7fd;
-  border-radius: 10px;
+/* Sidebar */
+html[data-theme="dark"] .sidebar {
+  background: #211f30;
+  border-color: #373448;
 }
 
-*::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, #d8cffb, #b9a8ef);
-  border-radius: 10px;
-  border: 2px solid #f8f7fd;
+html[data-theme="dark"] .brand,
+html[data-theme="dark"] .workspace-copy strong {
+  color: #f1efff;
 }
 
-*::-webkit-scrollbar-thumb:hover {
-  background: #9b85e8;
+html[data-theme="dark"] .workspace-switcher {
+  background: #29263a;
+  border-color: #3b374f;
 }
 
-*::-webkit-scrollbar-corner {
-  background: #f8f7fd;
+html[data-theme="dark"] .nav-label {
+  color: #a7a1c3;
+}
+
+html[data-theme="dark"] .nav-item {
+  color: #b9b3d1;
+}
+
+html[data-theme="dark"] .nav-item:hover {
+  background: #302b47;
+  color: #c8baff;
+}
+
+html[data-theme="dark"] .nav-item.active {
+  background: #393052;
+  color: #c6b8ff;
+}
+
+html[data-theme="dark"] .sidebar-tip {
+  background: linear-gradient(135deg, #29243d, #242137);
+  border-color: #3c3457;
+}
+
+html[data-theme="dark"] .sidebar-tip strong,
+html[data-theme="dark"] .sidebar-tip p {
+  color: #d4cee9;
+}
+
+html[data-theme="dark"] .sidebar-bottom {
+  border-color: #373448;
+}
+
+html[data-theme="dark"] .sidebar-footer {
+  color: #aaa4c1;
+}
+
+/* Main content and topbar */
+html[data-theme="dark"] .main-content {
+  background: #191824;
+}
+
+html[data-theme="dark"] .topbar {
+  background: #211f30;
+  border-color: #373448;
+}
+
+html[data-theme="dark"] .breadcrumbs strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .search-box,
+html[data-theme="dark"] .notification-button,
+html[data-theme="dark"] .top-user {
+  background: #29263a;
+  border-color: #3b374f;
+  color: #e4dfff;
+}
+
+html[data-theme="dark"] .search-box kbd {
+  border-color: #49435f;
+}
+
+/* Headings and descriptions */
+html[data-theme="dark"] .welcome-row h1,
+html[data-theme="dark"] .page-intro h1,
+html[data-theme="dark"] .placeholder-page h1 {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .welcome-row p,
+html[data-theme="dark"] .page-intro p,
+html[data-theme="dark"] .placeholder-page p {
+  color: #aaa4c1;
+}
+
+/* Dashboard statistics */
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .office-card,
+html[data-theme="dark"] .tip-card,
+html[data-theme="dark"] .activity-card {
+  background: #242233;
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .stat-content strong,
+html[data-theme="dark"] .tip-card h3,
+html[data-theme="dark"] .section-heading h3,
+html[data-theme="dark"] .activity-copy strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .stat-content > span,
+html[data-theme="dark"] .stat-content small,
+html[data-theme="dark"] .activity-copy small {
+  color: #aaa4c1;
+}
+
+/* Virtual office */
+html[data-theme="dark"] .office-toolbar,
+html[data-theme="dark"] .office-footer {
+  background: #242233;
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .office-title-group strong,
+html[data-theme="dark"] .footer-status strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .office-floor {
+  background: #211f30;
+}
+
+html[data-theme="dark"] .floor-grid {
+  background-image:
+    linear-gradient(#343149 1px, transparent 1px),
+    linear-gradient(90deg, #343149 1px, transparent 1px);
+}
+
+html[data-theme="dark"] .floor-zone {
+  background-color: #2b293b;
+  border-color: #464158;
+}
+
+html[data-theme="dark"] .zone-label,
+html[data-theme="dark"] .floor-caption {
+  color: #c0bad6;
+}
+
+html[data-theme="dark"] .person-label {
+  background: #302d43;
+  border-color: #49435f;
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .map-icon-button,
+html[data-theme="dark"] .zoom-controls,
+html[data-theme="dark"] .zoom-controls button {
+  background: #29263a;
+  border-color: #413b57;
+  color: #ded7f8;
+}
+
+/* People page */
+html[data-theme="dark"] .person-card,
+html[data-theme="dark"] .directory-search,
+html[data-theme="dark"] .empty-state {
+  background: #242233;
+  border-color: #39364c;
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .person-card h3 {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .person-card > p,
+html[data-theme="dark"] .person-card-bottom span {
+  color: #aaa4c1;
+}
+
+html[data-theme="dark"] .person-card-bottom {
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .directory-search input {
+  color: #f1efff;
+}
+
+/* Settings page */
+html[data-theme="dark"] .settings-list,
+html[data-theme="dark"] .settings-form,
+html[data-theme="dark"] .settings-options {
+  background: #242233;
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .setting-row {
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .setting-copy h3,
+html[data-theme="dark"] .settings-toggle strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .setting-copy p,
+html[data-theme="dark"] .settings-toggle small {
+  color: #aaa4c1;
+}
+
+html[data-theme="dark"] .settings-form label {
+  color: #f1efff;
+}
+
+/* Buttons */
+html[data-theme="dark"] .secondary-button {
+  background: #2c293e;
+  border-color: #49435f;
+  color: #e1dcf5;
+}
+
+html[data-theme="dark"] .secondary-button:hover {
+  background: #39324f;
+}
+
+/* Audio dock */
+html[data-theme="dark"] .audio-dock {
+  background: #242233;
+  border-color: #39364c;
+  box-shadow: 0 10px 35px #00000040;
+}
+
+html[data-theme="dark"] .dock-status strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .dock-separator {
+  background: #39364c;
+}
+
+html[data-theme="dark"] .headphone-button {
+  background: #2c293e;
+  border-color: #49435f;
+  color: #e1dcf5;
+}
+
+/* Application footer */
+html[data-theme="dark"] .app-footer {
+  color: #aaa4c1;
+}
+
+/* Smooth theme transition */
+body,
+.app-shell,
+.sidebar,
+.main-content,
+.topbar,
+.stat-card,
+.office-card,
+.office-toolbar,
+.office-footer,
+.person-card,
+.settings-list,
+.settings-form,
+.settings-options,
+.setting-row,
+.activity-card,
+.tip-card,
+.audio-dock {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+/* ========================================
+   PROXISPEAK — FULL WEBSITE DARK MODE
+======================================== */
+
+html[data-theme="dark"] body {
+  background: #191824;
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .app-shell {
+  background: #191824;
+  color: #f1efff;
+}
+
+/* Sidebar */
+html[data-theme="dark"] .sidebar {
+  background: #211f30;
+  border-color: #373448;
+}
+
+html[data-theme="dark"] .brand,
+html[data-theme="dark"] .workspace-copy strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .workspace-switcher {
+  background: #29263a;
+  border-color: #3b374f;
+}
+
+html[data-theme="dark"] .nav-label {
+  color: #a7a1c3;
+}
+
+html[data-theme="dark"] .nav-item {
+  color: #b9b3d1;
+}
+
+html[data-theme="dark"] .nav-item:hover {
+  background: #302b47;
+  color: #c8baff;
+}
+
+html[data-theme="dark"] .nav-item.active {
+  background: #393052;
+  color: #c6b8ff;
+}
+
+html[data-theme="dark"] .sidebar-tip {
+  background: linear-gradient(135deg, #29243d, #242137);
+  border-color: #3c3457;
+}
+
+html[data-theme="dark"] .sidebar-tip strong,
+html[data-theme="dark"] .sidebar-tip p {
+  color: #d4cee9;
+}
+
+html[data-theme="dark"] .sidebar-bottom {
+  border-color: #373448;
+}
+
+html[data-theme="dark"] .sidebar-footer {
+  color: #aaa4c1;
+}
+
+/* Main content and topbar */
+html[data-theme="dark"] .main-content {
+  background: #191824;
+}
+
+html[data-theme="dark"] .topbar {
+  background: #211f30;
+  border-color: #373448;
+}
+
+html[data-theme="dark"] .breadcrumbs strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .search-box,
+html[data-theme="dark"] .notification-button,
+html[data-theme="dark"] .top-user {
+  background: #29263a;
+  border-color: #3b374f;
+  color: #e4dfff;
+}
+
+html[data-theme="dark"] .search-box kbd {
+  border-color: #49435f;
+}
+
+/* Headings and descriptions */
+html[data-theme="dark"] .welcome-row h1,
+html[data-theme="dark"] .page-intro h1,
+html[data-theme="dark"] .placeholder-page h1 {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .welcome-row p,
+html[data-theme="dark"] .page-intro p,
+html[data-theme="dark"] .placeholder-page p {
+  color: #aaa4c1;
+}
+
+/* Dashboard statistics */
+html[data-theme="dark"] .stat-card,
+html[data-theme="dark"] .office-card,
+html[data-theme="dark"] .tip-card,
+html[data-theme="dark"] .activity-card {
+  background: #242233;
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .stat-content strong,
+html[data-theme="dark"] .tip-card h3,
+html[data-theme="dark"] .section-heading h3,
+html[data-theme="dark"] .activity-copy strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .stat-content > span,
+html[data-theme="dark"] .stat-content small,
+html[data-theme="dark"] .activity-copy small {
+  color: #aaa4c1;
+}
+
+/* Virtual office */
+html[data-theme="dark"] .office-toolbar,
+html[data-theme="dark"] .office-footer {
+  background: #242233;
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .office-title-group strong,
+html[data-theme="dark"] .footer-status strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .office-floor {
+  background: #211f30;
+}
+
+html[data-theme="dark"] .floor-grid {
+  background-image:
+    linear-gradient(#343149 1px, transparent 1px),
+    linear-gradient(90deg, #343149 1px, transparent 1px);
+}
+
+html[data-theme="dark"] .floor-zone {
+  background-color: #2b293b;
+  border-color: #464158;
+}
+
+html[data-theme="dark"] .zone-label,
+html[data-theme="dark"] .floor-caption {
+  color: #c0bad6;
+}
+
+html[data-theme="dark"] .person-label {
+  background: #302d43;
+  border-color: #49435f;
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .map-icon-button,
+html[data-theme="dark"] .zoom-controls,
+html[data-theme="dark"] .zoom-controls button {
+  background: #29263a;
+  border-color: #413b57;
+  color: #ded7f8;
+}
+
+/* People page */
+html[data-theme="dark"] .person-card,
+html[data-theme="dark"] .directory-search,
+html[data-theme="dark"] .empty-state {
+  background: #242233;
+  border-color: #39364c;
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .person-card h3 {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .person-card > p,
+html[data-theme="dark"] .person-card-bottom span {
+  color: #aaa4c1;
+}
+
+html[data-theme="dark"] .person-card-bottom {
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .directory-search input {
+  color: #f1efff;
+}
+
+/* Settings page */
+html[data-theme="dark"] .settings-list,
+html[data-theme="dark"] .settings-form,
+html[data-theme="dark"] .settings-options {
+  background: #242233;
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .setting-row {
+  border-color: #39364c;
+}
+
+html[data-theme="dark"] .setting-copy h3,
+html[data-theme="dark"] .settings-toggle strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .setting-copy p,
+html[data-theme="dark"] .settings-toggle small {
+  color: #aaa4c1;
+}
+
+html[data-theme="dark"] .settings-form label {
+  color: #f1efff;
+}
+
+/* Buttons */
+html[data-theme="dark"] .secondary-button {
+  background: #2c293e;
+  border-color: #49435f;
+  color: #e1dcf5;
+}
+
+html[data-theme="dark"] .secondary-button:hover {
+  background: #39324f;
+}
+
+/* Audio dock */
+html[data-theme="dark"] .audio-dock {
+  background: #242233;
+  border-color: #39364c;
+  box-shadow: 0 10px 35px #00000040;
+}
+
+html[data-theme="dark"] .dock-status strong {
+  color: #f1efff;
+}
+
+html[data-theme="dark"] .dock-separator {
+  background: #39364c;
+}
+
+html[data-theme="dark"] .headphone-button {
+  background: #2c293e;
+  border-color: #49435f;
+  color: #e1dcf5;
+}
+
+/* Application footer */
+html[data-theme="dark"] .app-footer {
+  color: #aaa4c1;
+}
+
+/* Smooth theme transition */
+body,
+.app-shell,
+.sidebar,
+.main-content,
+.topbar,
+.stat-card,
+.office-card,
+.office-toolbar,
+.office-footer,
+.person-card,
+.settings-list,
+.settings-form,
+.settings-options,
+.setting-row,
+.activity-card,
+.tip-card,
+.audio-dock {
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
 }
