@@ -19,13 +19,15 @@ export default function OfficeCanvas({ people, position, onZoomIn, onZoomOut, on
 
       <div className="office-floor">
         <div className="floor-grid" />
-        <div className="floor-zone zone-meeting"><span className="zone-label">MEETING ROOM</span><div className="glass-wall" /><div className="meeting-table"><i /><i /><i /><i /><i /><i /></div></div>
-        <div className="floor-zone zone-focus"><span className="zone-label">QUIET ZONE</span><div className="focus-desk"><i /><i /></div><div className="focus-desk second"><i /><i /></div></div>
-        <div className="floor-zone zone-lounge"><span className="zone-label">COLLABORATION</span><div className="sofa"><i /><i /><i /></div><div className="coffee-table" /></div>
-        <div className="plant plant-a">✳</div><div className="plant plant-b">✳</div><div className="plant plant-c">✳</div>
+        <div className="floor-zone zone-meeting"><span className="zone-label">01 · MEETING ROOM</span><span className="zone-subtitle">Team discussions</span><div className="glass-wall" /><div className="meeting-table"><i /><i /><i /><i /><i /><i /></div></div>
+        <div className="floor-zone zone-focus"><span className="zone-label">02 · FOCUS ZONE</span><span className="zone-subtitle">Heads-down work</span><div className="focus-desk"><i /><i /></div><div className="focus-desk second"><i /><i /></div></div>
+        <div className="floor-zone zone-lounge"><span className="zone-label">03 · LOUNGE</span><span className="zone-subtitle">Take a break</span><div className="sofa"><i /><i /><i /></div><div className="coffee-table" /><div className="lounge-chair" /></div>
+        <div className="floor-zone zone-workspace"><span className="zone-label">04 · OPEN WORKSPACE</span><span className="zone-subtitle">Shared desks</span><div className="work-desk desk-one"><i /><i /></div><div className="work-desk desk-two"><i /><i /></div><div className="work-desk desk-three"><i /><i /></div></div>
+        <div className="floor-zone zone-collab"><span className="zone-label">05 · HUDDLE AREA</span><div className="huddle-table"><i /><i /><i /><i /></div></div>
+        <div className="plant plant-a" aria-hidden="true">✿</div><div className="plant plant-b" aria-hidden="true">✿</div><div className="plant plant-c" aria-hidden="true">✿</div><div className="plant plant-d" aria-hidden="true">✿</div>
         <div className="room-divider divider-a" /><div className="room-divider divider-b" />
         {people.map((person) => <PersonAvatar key={person.id} person={person} isYou={person.isYou} onClick={() => onPersonClick?.(person)} />)}
-        <div className="floor-caption"><span className="caption-key">⌘</span> Move with <b>W A S D</b> or arrow keys</div>
+        <div className="floor-caption"><span className="caption-key">⌘</span> Move with <b>W A S D</b> or arrow keys</div><div className="map-compass" aria-label="North direction">N<span>↑</span></div>
         <div className="zoom-controls">
           <button onClick={onZoomIn} aria-label="Zoom in"><Plus size={16} /></button>
           <button onClick={onZoomOut} aria-label="Zoom out"><Minus size={16} /></button>
