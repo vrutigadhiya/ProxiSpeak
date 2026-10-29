@@ -1,5 +1,8 @@
+const BACKEND_URL =
+  import.meta.env.VITE_API_URL ||
+  "https://proxispeak-backend-whzr.onrender.com";
 
-const API_URL = "http://localhost:5000/api/auth";
+const API_URL = `${BACKEND_URL}/api/auth`;
 
 export async function registerUser({ name, email, password }) {
   return sendRequest("/register", { name, email, password });
