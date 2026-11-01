@@ -135,3 +135,297 @@ select:focus {
   background: #ddd6fe;
   color: #4c1d95;
 }
+
+/* =====================================
+   PROXISPEAK - COMPLETE DARK MODE
+===================================== */
+
+:root[data-theme="dark"] {
+  --bg: #151621;
+  --card: #202230;
+  --text: #f5f5fa;
+  --muted: #b1b4c8;
+  --border: #383b4d;
+
+  --page-bg: #151621;
+  --card-bg: #202230;
+  --text-color: #f5f5fa;
+}
+
+/* Main application */
+:root[data-theme="dark"] body,
+:root[data-theme="dark"] .app-shell {
+  background: #151621 !important;
+  color: #f5f5fa;
+}
+
+/* Sidebar */
+:root[data-theme="dark"] .sidebar {
+  background: #1c1d2a;
+  color: #f5f5fa;
+  border-color: #383b4d;
+}
+
+:root[data-theme="dark"] .brand,
+:root[data-theme="dark"] .workspace-copy strong,
+:root[data-theme="dark"] .profile-copy strong,
+:root[data-theme="dark"] .nav-item,
+:root[data-theme="dark"] .setting-copy h3 {
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .workspace-switcher,
+:root[data-theme="dark"] .sidebar-tip {
+  background: #252638;
+  border-color: #383b4d;
+}
+
+:root[data-theme="dark"] .nav-item:hover,
+:root[data-theme="dark"] .nav-item.active {
+  background: #35304e;
+  color: #c4b5fd;
+}
+
+:root[data-theme="dark"] .sidebar-tip p,
+:root[data-theme="dark"] .workspace-copy small,
+:root[data-theme="dark"] .profile-copy small {
+  color: #b1b4c8;
+}
+
+/* Top navigation */
+:root[data-theme="dark"] .topbar {
+  background: #1c1d2a;
+  border-color: #383b4d;
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .breadcrumbs strong {
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .search-box,
+:root[data-theme="dark"] .notification-button,
+:root[data-theme="dark"] .headphone-button {
+  background: #252638;
+  border-color: #383b4d;
+  color: #d1d5e5;
+}
+
+/* Page headings and descriptions */
+:root[data-theme="dark"] .welcome-row h1,
+:root[data-theme="dark"] .page-intro h1,
+:root[data-theme="dark"] .placeholder-page h1 {
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .welcome-row p,
+:root[data-theme="dark"] .page-intro p,
+:root[data-theme="dark"] .placeholder-page p {
+  color: #b1b4c8;
+}
+
+/* Cards and panels */
+:root[data-theme="dark"] .stat-card,
+:root[data-theme="dark"] .office-card,
+:root[data-theme="dark"] .tip-card,
+:root[data-theme="dark"] .activity-card,
+:root[data-theme="dark"] .person-card,
+:root[data-theme="dark"] .settings-list,
+:root[data-theme="dark"] .empty-state {
+  background: #202230;
+  color: #f5f5fa;
+  border-color: #383b4d;
+}
+
+:root[data-theme="dark"] .stat-content strong,
+:root[data-theme="dark"] .tip-card h3,
+:root[data-theme="dark"] .section-heading h3,
+:root[data-theme="dark"] .activity-copy strong,
+:root[data-theme="dark"] .person-card h3 {
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .stat-content > span,
+:root[data-theme="dark"] .stat-content small,
+:root[data-theme="dark"] .tip-card p,
+:root[data-theme="dark"] .activity-copy small,
+:root[data-theme="dark"] .person-card > p {
+  color: #b1b4c8;
+}
+
+/* Settings page */
+:root[data-theme="dark"] .setting-row {
+  border-color: #383b4d;
+}
+
+:root[data-theme="dark"] .setting-copy p {
+  color: #b1b4c8;
+}
+
+:root[data-theme="dark"] .secondary-button {
+  background: #292b3d;
+  color: #f5f5fa;
+  border-color: #45475c;
+}
+
+:root[data-theme="dark"] .secondary-button:hover {
+  background: #35374c;
+}
+
+:root[data-theme="dark"] .settings-form input,
+:root[data-theme="dark"] .directory-search,
+:root[data-theme="dark"] .directory-search input,
+:root[data-theme="dark"] .settings-form textarea,
+:root[data-theme="dark"] .settings-form select {
+  background: #292b3d;
+  color: #f5f5fa;
+  border-color: #45475c;
+}
+
+:root[data-theme="dark"] .settings-toggle {
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .settings-toggle small {
+  color: #b1b4c8;
+}
+
+/* Virtual office map */
+:root[data-theme="dark"] .office-floor {
+  background-color: #191b29;
+  background-image: radial-gradient(#34364b 1px, transparent 1px);
+}
+
+:root[data-theme="dark"] .floor-grid {
+  background-image:
+    linear-gradient(#303247 1px, transparent 1px),
+    linear-gradient(90deg, #303247 1px, transparent 1px);
+}
+
+:root[data-theme="dark"] .zone-meeting {
+  background: #292944;
+  border-color: #44446a;
+}
+
+:root[data-theme="dark"] .zone-focus {
+  background: #203a35;
+  border-color: #365b4f;
+}
+
+:root[data-theme="dark"] .zone-lounge {
+  background: #413128;
+  border-color: #624936;
+}
+
+:root[data-theme="dark"] .zone-workspace {
+  background: #24344b;
+  border-color: #3c5271;
+}
+
+:root[data-theme="dark"] .zone-collab {
+  background: #403a25;
+  border-color: #655a36;
+}
+
+:root[data-theme="dark"] .zone-label {
+  color: #e0e3f5;
+}
+
+:root[data-theme="dark"] .zone-subtitle {
+  color: #b1b8cf;
+}
+
+:root[data-theme="dark"] .person-label {
+  background: #292b3d;
+  color: #f5f5fa;
+  border-color: #45475c;
+}
+
+:root[data-theme="dark"] .floor-caption {
+  background: #252638;
+  color: #d1d5e5;
+  border-color: #45475c;
+}
+
+:root[data-theme="dark"] .floor-caption b {
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .map-icon-button,
+:root[data-theme="dark"] .zoom-controls,
+:root[data-theme="dark"] .zoom-controls button {
+  background: #252638;
+  color: #d1d5e5;
+  border-color: #45475c;
+}
+
+/* Office toolbar and footer */
+:root[data-theme="dark"] .office-toolbar,
+:root[data-theme="dark"] .office-footer,
+:root[data-theme="dark"] .person-card-bottom,
+:root[data-theme="dark"] .activity-person {
+  border-color: #383b4d;
+}
+
+:root[data-theme="dark"] .office-title-group strong,
+:root[data-theme="dark"] .dock-status strong {
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .office-title-group small,
+:root[data-theme="dark"] .footer-status,
+:root[data-theme="dark"] .footer-note {
+  color: #b1b4c8;
+}
+
+/* Bottom voice dock */
+:root[data-theme="dark"] .audio-dock {
+  background: #202230;
+  border-color: #383b4d;
+  color: #f5f5fa;
+}
+
+:root[data-theme="dark"] .dock-separator {
+  background: #383b4d;
+}
+
+:root[data-theme="dark"] .dock-status small,
+:root[data-theme="dark"] .dock-network {
+  color: #b1b4c8;
+}
+
+/* Form controls */
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+  color: #f5f5fa;
+  border-color: #45475c;
+}
+
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: #999db5;
+}
+
+/* Footer */
+:root[data-theme="dark"] .app-footer {
+  color: #b1b4c8;
+}
+
+/* Smooth transition */
+body,
+.app-shell,
+.sidebar,
+.topbar,
+.settings-list,
+.setting-row,
+.office-card,
+.stat-card,
+.person-card,
+.audio-dock {
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+

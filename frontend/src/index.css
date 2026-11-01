@@ -18,3 +18,44 @@ button, input { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible { outline: 3px solid #b9a7ff; outline-offset: 3px; }
 ::selection { background: #e3dcff; color: #33236d; }
+
+:root {
+  --bg: #f8f9fc;
+  --card: #ffffff;
+  --text: #202235;
+  --muted: #73778c;
+  --border: #e5e7ef;
+  --input-bg: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  --bg: #151621;
+  --card: #202230;
+  --text: #f5f5fa;
+  --muted: #b1b4c8;
+  --border: #383b4d;
+  --input-bg: #292c3d;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.card,
+.settings-card,
+.sidebar,
+.topbar {
+  background: var(--card);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+input,
+textarea,
+select {
+  background: var(--input-bg);
+  color: var(--text);
+  border-color: var(--border);
+}
