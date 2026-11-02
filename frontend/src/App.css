@@ -1,5 +1,42 @@
 .app-shell{min-height:100vh;background:#f7f7fb;display:flex;color:#26253b}
-.sidebar{width:252px;background:#fff;border-right:1px solid #eeedf4;display:flex;flex-direction:column;padding:27px 16px 16px;position:fixed;inset:0 auto 0 0;z-index:5}
+.sidebar {
+  width: 252px;
+  height: 100vh;
+  box-sizing: border-box;
+  background: #fff;
+  border-right: 1px solid #eeedf4;
+  display: flex;
+  flex-direction: column;
+  padding: 27px 16px 16px;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 5;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* Make the sidebar scrollbar visible */
+.sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: #b8addf #f7f5fc;
+}
+
+.sidebar::-webkit-scrollbar {
+  width: 7px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+  background: #f7f5fc;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+  background: #b8addf;
+  border-radius: 10px;
+}
+
+.sidebar::-webkit-scrollbar-thumb:hover {
+  background: #8b78cf;
+}
 .brand{display:flex;align-items:center;gap:10px;padding:0 10px;color:#24223b;text-decoration:none;font:800 20px Manrope,sans-serif;letter-spacing:-.8px}
 .brand-mark{width:35px;height:35px;border-radius:12px;background:#7660dc;color:#fff;display:grid;place-items:center;box-shadow:0 5px 13px #7660dc38}.brand-light{font-weight:500;color:#7660dc}
 .workspace-switcher{display:flex;align-items:center;gap:10px;padding:12px 10px;margin:32px 0 30px;border:1px solid #eeedf5;border-radius:13px;background:#fcfcfe}
