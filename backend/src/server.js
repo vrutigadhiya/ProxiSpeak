@@ -12,6 +12,8 @@ const userRoutes = require("./routes/userRoutes");
 const notFoundMiddleware = require("./middleware/notFoundMiddleware");
 const errorMiddleware = require("./middleware/errorMiddleware");
 const registerOfficeSocket = require("./sockets/officeSocket");
+const messageRoutes = require("./routes/messageRoutes");
+const registerMessageSocket = require("./sockets/messageSocket");
 
 const app = express();
 const server = http.createServer(app);
@@ -39,6 +41,7 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/health", healthRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/messages", messageRoutes);
 
 app.use(notFoundMiddleware);
 app.use(errorMiddleware);
@@ -51,6 +54,7 @@ const io = new Server(server, {
 });
 
 registerOfficeSocket(io);
+registerMessageSocket(io);
 
 const PORT = process.env.PORT || 5000;
 

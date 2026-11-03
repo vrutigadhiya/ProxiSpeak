@@ -18,6 +18,7 @@ import PeoplePage from "./pages/PeoplePage";
 import SettingsPage from "./pages/SettingsPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import AuthPage from "./pages/AuthPage";
+import MessagesPage from "./pages/MessagesPage";
 
 import socket from "./services/socket";
 import "./App.css";
@@ -132,8 +133,9 @@ export default function App() {
 
     // Send the signed-in user's name to the backend.
     socket.auth = {
-      name: currentUser.name || "Guest",
-    };
+  name: currentUser.name || "Guest",
+  token: localStorage.getItem("proxispeak_token"),
+};
 
     // Socket connected successfully.
     const onConnect = () => {
@@ -533,14 +535,16 @@ export default function App() {
           <SettingsPage />
         )}
 
-        {/* Messages and Help pages */}
-        {(activePage === "Messages" ||
-          activePage === "Help") && (
-          <PlaceholderPage
-            page={activePage}
-            onBack={() => setActivePage("Office")}
-          />
-        )}
+        {/* Messages page */}
+{activePage === "Messages" && <MessagesPage />}
+
+{/* Help page */}
+{activePage === "Help" && (
+  <PlaceholderPage
+    page={activePage}
+    onBack={() => setActivePage("Office")}
+  />
+)}
 
         {/* Footer */}
         <footer className="app-footer">
