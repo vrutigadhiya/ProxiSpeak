@@ -53,6 +53,8 @@ const io = new Server(server, {
   },
 });
 
+app.set("io", io);
+
 registerOfficeSocket(io);
 registerMessageSocket(io);
 

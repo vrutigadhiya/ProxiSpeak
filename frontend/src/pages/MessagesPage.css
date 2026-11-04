@@ -83,3 +83,11 @@
   .messages-thread { padding: 16px 12px; }
   .messages-composer { margin: 10px; }
 }
+
+/* Workspace group entry in the conversations list */
+.group-contact-avatar {
+  display: grid;
+  place-items: center;
+  color: #7660dc;
+  background: rgba(118, 96, 220, 0.13);
+}

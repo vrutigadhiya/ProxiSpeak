@@ -2,8 +2,6 @@ const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
 function registerMessageSocket(io) {
-  // If your server already has an io.use() authentication middleware,
-  // you can move this verification into that existing middleware instead.
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth && socket.handshake.auth.token;
@@ -25,6 +23,7 @@ function registerMessageSocket(io) {
 
   io.on("connection", (socket) => {
     socket.join(`user:${socket.userId}`);
+    socket.join("workspace:group");
 
     socket.on("typing:start", ({ recipientId } = {}) => {
       if (recipientId) {
@@ -42,6 +41,20 @@ function registerMessageSocket(io) {
           isTyping: false,
         });
       }
+    });
+
+    socket.on("group:typing:start", () => {
+      socket.to("workspace:group").emit("group:typing:update", {
+        userId: socket.userId,
+        isTyping: true,
+      });
+    });
+
+    socket.on("group:typing:stop", () => {
+      socket.to("workspace:group").emit("group:typing:update", {
+        userId: socket.userId,
+        isTyping: false,
+      });
     });
   });
 }

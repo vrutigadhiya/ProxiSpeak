@@ -30,9 +30,14 @@ exports.getConversation = async (req, res, next) => {
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
 
     const messages = await Message.find({
-      $or: [
-        { sender: req.user._id, recipient: userId },
-        { sender: userId, recipient: req.user._id },
+      $and: [
+        { $or: [{ type: "direct" }, { type: { $exists: false } }] },
+        {
+          $or: [
+            { sender: req.user._id, recipient: userId },
+            { sender: userId, recipient: req.user._id },
+          ],
+        },
       ],
     })
       .sort({ createdAt: -1 })
@@ -54,25 +59,19 @@ exports.sendMessage = async (req, res, next) => {
     if (!mongoose.isValidObjectId(recipientId)) {
       return res.status(400).json({ message: "A valid recipient is required." });
     }
-
-    if (!text) {
-      return res.status(400).json({ message: "Message cannot be empty." });
-    }
-
+    if (!text) return res.status(400).json({ message: "Message cannot be empty." });
     if (text.length > 5000) {
       return res.status(400).json({ message: "Message is too long (maximum 5000 characters)." });
     }
-
     if (String(req.user._id) === String(recipientId)) {
       return res.status(400).json({ message: "You cannot message yourself." });
     }
 
     const recipient = await User.findById(recipientId).select("_id");
-    if (!recipient) {
-      return res.status(404).json({ message: "Recipient was not found." });
-    }
+    if (!recipient) return res.status(404).json({ message: "Recipient was not found." });
 
     const message = await Message.create({
+      type: "direct",
       sender: req.user._id,
       recipient: recipientId,
       text,
@@ -83,9 +82,53 @@ exports.sendMessage = async (req, res, next) => {
       .populate("recipient", "_id name email avatarUrl");
 
     const io = req.app.get("io");
-    if (io) {
-      io.to(`user:${recipientId}`).emit("message:new", populatedMessage);
+    if (io) io.to(`user:${recipientId}`).emit("message:new", populatedMessage);
+
+    res.status(201).json({ message: populatedMessage });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// The workspace has one shared group conversation for all registered members.
+exports.getGroupMessages = async (req, res, next) => {
+  try {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 200);
+    const messages = await Message.find({
+      type: "group",
+      groupKey: "workspace",
+    })
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .populate("sender", "_id name email avatarUrl")
+      .lean();
+
+    res.json({ messages: messages.reverse() });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.sendGroupMessage = async (req, res, next) => {
+  try {
+    const text = String(req.body.text || "").trim();
+    if (!text) return res.status(400).json({ message: "Message cannot be empty." });
+    if (text.length > 5000) {
+      return res.status(400).json({ message: "Message is too long (maximum 5000 characters)." });
     }
+
+    const message = await Message.create({
+      type: "group",
+      sender: req.user._id,
+      groupKey: "workspace",
+      text,
+    });
+
+    const populatedMessage = await Message.findById(message._id)
+      .populate("sender", "_id name email avatarUrl");
+
+    const io = req.app.get("io");
+    if (io) io.to("workspace:group").emit("group:message:new", populatedMessage);
 
     res.status(201).json({ message: populatedMessage });
   } catch (error) {

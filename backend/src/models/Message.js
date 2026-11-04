@@ -2,16 +2,30 @@ const mongoose = require("mongoose");
 
 const messageSchema = new mongoose.Schema(
   {
+    type: {
+      type: String,
+      enum: ["direct", "group"],
+      default: "direct",
+      index: true,
+    },
     sender: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
       index: true,
     },
+    // Direct messages have a recipient. Workspace group messages do not.
     recipient: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      required: function () {
+        return this.type === "direct";
+      },
+      index: true,
+    },
+    groupKey: {
+      type: String,
+      default: null,
       index: true,
     },
     text: {
@@ -25,6 +39,6 @@ const messageSchema = new mongoose.Schema(
 );
 
 messageSchema.index({ sender: 1, recipient: 1, createdAt: -1 });
-messageSchema.index({ recipient: 1, sender: 1, createdAt: -1 });
+messageSchema.index({ type: 1, groupKey: 1, createdAt: -1 });
 
 module.exports = mongoose.model("Message", messageSchema);

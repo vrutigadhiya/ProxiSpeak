@@ -1,6 +1,7 @@
 import { AudioLines, Users, Zap } from "lucide-react";
 import OfficeCanvas from "../components/OfficeCanvas";
 import StatCard from "../components/StatCard";
+import GroupChat from "../components/GroupChat";
 
 export default function OfficePage({
   people = [],
@@ -142,6 +143,11 @@ export default function OfficePage({
             </div>
           )}
         </section>
+      </div>
+
+      {/* Shared workspace group chat */}
+      <div className="office-group-chat-section">
+        <GroupChat compact />
       </div>
     </div>
   );
