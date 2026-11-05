@@ -135,3 +135,83 @@ exports.sendGroupMessage = async (req, res, next) => {
     next(error);
   }
 };
+
+
+// Edit a workspace group message. Only its original sender can edit it.
+exports.editGroupMessage = async (req, res, next) => {
+  try {
+    const { messageId } = req.params;
+    const text = String(req.body.text || "").trim();
+
+    if (!mongoose.isValidObjectId(messageId)) {
+      return res.status(400).json({ message: "Invalid message ID." });
+    }
+    if (!text) {
+      return res.status(400).json({ message: "Message cannot be empty." });
+    }
+    if (text.length > 5000) {
+      return res.status(400).json({ message: "Message is too long (maximum 5000 characters)." });
+    }
+
+    const message = await Message.findOneAndUpdate(
+      {
+        _id: messageId,
+        type: "group",
+        groupKey: "workspace",
+        sender: req.user._id,
+      },
+      {
+        $set: { text, isEdited: true, editedAt: new Date() },
+      },
+      { new: true, runValidators: true }
+    ).populate("sender", "_id name email avatarUrl");
+
+    if (!message) {
+      return res.status(404).json({
+        message: "Message was not found or you do not have permission to edit it.",
+      });
+    }
+
+    const io = req.app.get("io");
+    if (io) io.to("workspace:group").emit("group:message:updated", message);
+
+    res.json({ message });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Delete a workspace group message. Only its original sender can delete it.
+exports.deleteGroupMessage = async (req, res, next) => {
+  try {
+    const { messageId } = req.params;
+
+    if (!mongoose.isValidObjectId(messageId)) {
+      return res.status(400).json({ message: "Invalid message ID." });
+    }
+
+    const message = await Message.findOneAndDelete({
+      _id: messageId,
+      type: "group",
+      groupKey: "workspace",
+      sender: req.user._id,
+    });
+
+    if (!message) {
+      return res.status(404).json({
+        message: "Message was not found or you do not have permission to delete it.",
+      });
+    }
+
+    const io = req.app.get("io");
+    if (io) {
+      io.to("workspace:group").emit("group:message:deleted", {
+        messageId: String(message._id),
+      });
+    }
+
+    res.json({ message: "Message deleted successfully.", messageId: String(message._id) });
+  } catch (error) {
+    next(error);
+  }
+};

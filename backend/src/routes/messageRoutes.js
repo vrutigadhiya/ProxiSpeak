@@ -10,6 +10,8 @@ const {
   sendMessage,
   getGroupMessages,
   sendGroupMessage,
+  editGroupMessage,
+  deleteGroupMessage,
 } = require("../controllers/messageController");
 
 router.use(messageAuth);
@@ -22,5 +24,7 @@ router.post("/", sendMessage);
 // Workspace group chat
 router.get("/group", getGroupMessages);
 router.post("/group", sendGroupMessage);
+router.put("/group/:messageId", editGroupMessage);
+router.delete("/group/:messageId", deleteGroupMessage);
 
 module.exports = router;
