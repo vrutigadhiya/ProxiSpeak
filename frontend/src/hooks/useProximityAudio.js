@@ -102,12 +102,17 @@ export default function useProximityAudio({ enabled, position, remoteUsers, rang
       pc.onicecandidate = ({ candidate }) => {
         if (candidate && socket.connected) socket.emit("voice:signal", { target: peerId, signal: { candidate } });
       };
-      pc.ontrack = ({ streams }) => {
-        if (streams?.[0]) {
-          audio.srcObject = streams[0];
-          audio.play().catch(() => setAudioState("Click Enable mic to allow audio playback"));
-        }
-      };
+      pc.ontrack = (event) => {
+  const remoteStream =
+    event.streams?.[0] || new MediaStream([event.track]);
+
+  audio.srcObject = remoteStream;
+
+  audio.play().catch((error) => {
+    console.warn("Audio playback blocked:", error);
+    setAudioState("Click Enable mic to allow audio playback");
+  });
+};
       pc.onconnectionstatechange = () => {
         if (["failed", "closed", "disconnected"].includes(pc.connectionState)) {
           if (pc.connectionState !== "disconnected") closePeer(peerId);
