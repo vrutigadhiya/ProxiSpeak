@@ -6,6 +6,7 @@ import GroupChat from "../components/GroupChat";
 export default function OfficePage({
   people = [],
   position,
+  audioRange = 22,
   teamMemberCount = 0,
   onZoomIn,
   onZoomOut,
@@ -57,6 +58,7 @@ export default function OfficePage({
       <OfficeCanvas
         people={people}
         position={position}
+        audioRange={audioRange}
         onZoomIn={onZoomIn}
         onZoomOut={onZoomOut}
         onReset={onReset}

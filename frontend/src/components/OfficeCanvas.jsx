@@ -1,7 +1,7 @@
 import { Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
 import PersonAvatar from "./PersonAvatar";
 
-export default function OfficeCanvas({ people, position, onZoomIn, onZoomOut, onReset, onPersonClick }) {
+export default function OfficeCanvas({ people, position, audioRange = 22, onZoomIn, onZoomOut, onReset, onPersonClick }) {
   return (
     <section className="office-card">
       <div className="office-toolbar">
@@ -19,6 +19,7 @@ export default function OfficeCanvas({ people, position, onZoomIn, onZoomOut, on
 
       <div className="office-floor">
         <div className="floor-grid" />
+        <div className="audio-range-ring" style={{ left: `${position?.x ?? 48}%`, top: `${position?.y ?? 62}%`, width: `${audioRange * 2}%` }} title={`Voice range: ${audioRange} units`} />
         <div className="floor-zone zone-meeting"><span className="zone-label">01 · MEETING ROOM</span><span className="zone-subtitle">Team discussions</span><div className="glass-wall" /><div className="meeting-table"><i /><i /><i /><i /><i /><i /></div></div>
         <div className="floor-zone zone-focus"><span className="zone-label">02 · FOCUS ZONE</span><span className="zone-subtitle">Heads-down work</span><div className="focus-desk"><i /><i /></div><div className="focus-desk second"><i /><i /></div></div>
         <div className="floor-zone zone-lounge"><span className="zone-label">03 · LOUNGE</span><span className="zone-subtitle">Take a break</span><div className="sofa"><i /><i /><i /></div><div className="coffee-table" /><div className="lounge-chair" /></div>

@@ -21,6 +21,7 @@ import AuthPage from "./pages/AuthPage";
 import MessagesPage from "./pages/MessagesPage";
 
 import socket from "./services/socket";
+import useProximityAudio from "./hooks/useProximityAudio";
 import "./App.css";
 
 // Safely read the signed-in user's details.
@@ -73,6 +74,23 @@ export default function App() {
   const [remoteUsers, setRemoteUsers] = useState([]);
 
   const [zoom, setZoom] = useState(1);
+  const [audioRange, setAudioRange] = useState(22);
+  const [audioVolume, setAudioVolume] = useState(80);
+
+  const { nearbyCount, audioError, audioState } = useProximityAudio({
+    enabled: micOn,
+    position,
+    remoteUsers,
+    range: audioRange,
+    volume: audioVolume,
+  });
+
+  useEffect(() => {
+    if (audioError && micOn) {
+      setMicOn(false);
+      if (socket.connected) socket.emit("mic-status", false);
+    }
+  }, [audioError, micOn]);
 
   // Keep the latest position and microphone state available
   // when the socket connects or reconnects.
@@ -504,6 +522,7 @@ export default function App() {
           <OfficePage
             people={people}
             position={position}
+            audioRange={audioRange}
             teamMemberCount={teamMemberCount}
             onZoomIn={() =>
               setZoom((currentZoom) =>
@@ -567,6 +586,12 @@ export default function App() {
         micOn={micOn}
         onToggleMic={toggleMic}
         status={connectionStatus}
+        range={audioRange}
+        onRangeChange={setAudioRange}
+        volume={audioVolume}
+        onVolumeChange={setAudioVolume}
+        nearbyCount={nearbyCount}
+        audioState={audioError || audioState}
       />
     </div>
   );

@@ -64,6 +64,16 @@ function registerOfficeSocket(io) {
       });
     });
 
+    // Relay WebRTC offers, answers, and ICE candidates only between
+    // members of the same virtual-office room. Media never passes through
+    // this server; browsers exchange audio directly peer-to-peer.
+    socket.on("voice:signal", ({ target, signal } = {}) => {
+      if (typeof target !== "string" || !signal || !socket.rooms.has("virtual-office")) return;
+      const targetSocket = io.sockets.sockets.get(target);
+      if (!targetSocket || !targetSocket.rooms.has("virtual-office")) return;
+      io.to(target).emit("voice:signal", { from: socket.id, signal });
+    });
+
     // Remove disconnected users.
     socket.on("disconnect", () => {
       onlineUsers.delete(socket.id);

@@ -942,3 +942,46 @@ body,
     padding: 9px 12px;
   }
 }
+/* Proximity voice range and expanded audio controls */
+.office-floor .audio-range-ring {
+  position: absolute;
+  z-index: 1;
+  aspect-ratio: 1 / 1;
+  max-width: 90%;
+  border: 2px dashed rgba(118, 96, 220, 0.48);
+  border-radius: 50%;
+  background: rgba(118, 96, 220, 0.07);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: width 160ms ease;
+}
+.audio-range-control,
+.audio-volume-control {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  color: #77718f;
+  font-size: 9px;
+  white-space: nowrap;
+}
+.audio-range-control input,
+.audio-volume-control input {
+  width: 82px;
+  accent-color: #7660dc;
+  cursor: pointer;
+}
+.audio-range-control span { display: flex; gap: 4px; align-items: center; }
+.audio-range-control b { color: #51458b; }
+.audio-volume-control { flex-direction: row; align-items: center; gap: 5px; }
+.audio-dock { gap: 11px; }
+@media (max-width: 760px) {
+  .audio-dock { gap: 7px; }
+  .audio-range-control input,
+  .audio-volume-control input { width: 54px; }
+  .audio-range-control { font-size: 8px; }
+}
+@media (max-width: 430px) {
+  .audio-range-control { display: none; }
+  .audio-volume-control { display: none; }
+}
