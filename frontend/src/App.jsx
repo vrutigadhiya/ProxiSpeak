@@ -19,9 +19,9 @@ import SettingsPage from "./pages/SettingsPage";
 import PlaceholderPage from "./pages/PlaceholderPage";
 import AuthPage from "./pages/AuthPage";
 import MessagesPage from "./pages/MessagesPage";
+import useProximityAudio from "./hooks/useProximityAudio";
 
 import socket from "./services/socket";
-import useProximityAudio from "./hooks/useProximityAudio";
 import "./App.css";
 
 // Safely read the signed-in user's details.
@@ -65,7 +65,11 @@ export default function App() {
     y: 62,
   });
 
-  const [micOn, setMicOn] = useState(false);
+  const canvasRef = useRef(null);
+  const [audioRange, setAudioRange] = useState(() => {
+    const saved = Number(localStorage.getItem("proxispeak_audio_range"));
+    return Number.isFinite(saved) && saved >= 5 && saved <= 25 ? saved : 12;
+  });
 
   const [connectionStatus, setConnectionStatus] =
     useState("Disconnected");
@@ -74,28 +78,26 @@ export default function App() {
   const [remoteUsers, setRemoteUsers] = useState([]);
 
   const [zoom, setZoom] = useState(1);
-  const [audioRange, setAudioRange] = useState(22);
-  const [audioVolume, setAudioVolume] = useState(80);
-
-  const { nearbyCount, audioError, audioState } = useProximityAudio({
-    enabled: micOn,
-    position,
-    remoteUsers,
-    range: audioRange,
-    volume: audioVolume,
-  });
-
-  useEffect(() => {
-    if (audioError && micOn) {
-      setMicOn(false);
-      if (socket.connected) socket.emit("mic-status", false);
-    }
-  }, [audioError, micOn]);
 
   // Keep the latest position and microphone state available
   // when the socket connects or reconnects.
   const positionRef = useRef(position);
-  const micRef = useRef(micOn);
+  const micRef = useRef(false);
+
+  const {
+    micOn,
+    toggleMic,
+    stopMic,
+    audioStatus,
+    micError,
+    nearbyCount,
+    unlockAudio,
+  } = useProximityAudio({
+    remoteUsers,
+    position,
+    range: audioRange,
+    canvasRef,
+  });
 
   useEffect(() => {
     positionRef.current = position;
@@ -104,6 +106,10 @@ export default function App() {
   useEffect(() => {
     micRef.current = micOn;
   }, [micOn]);
+
+  useEffect(() => {
+    localStorage.setItem("proxispeak_audio_range", String(audioRange));
+  }, [audioRange]);
 
   // Fetch the real registered team-member count.
   useEffect(() => {
@@ -425,20 +431,6 @@ export default function App() {
     };
   }, []);
 
-  // Toggle the microphone status.
-  const toggleMic = useCallback(() => {
-    setMicOn((currentStatus) => {
-      const nextStatus = !currentStatus;
-
-      // Share microphone status with the backend.
-      if (socket.connected) {
-        socket.emit("mic-status", nextStatus);
-      }
-
-      return nextStatus;
-    });
-  }, []);
-
   // Reset character position and zoom.
   const resetPosition = useCallback(() => {
     const startPosition = {
@@ -457,7 +449,8 @@ export default function App() {
 
   // Log out of the application.
   const handleLogout = useCallback(() => {
-    // Disconnect the user from real-time communication.
+    // Stop the microphone before disconnecting the user.
+    stopMic();
     socket.disconnect();
 
     // Remove authentication data.
@@ -475,8 +468,7 @@ export default function App() {
 
     // Reset the application UI.
     setActivePage("Office");
-    setMicOn(false);
-  }, []);
+  }, [stopMic]);
 
   // Show authentication page before the dashboard.
   if (!authenticated) {
@@ -522,7 +514,14 @@ export default function App() {
           <OfficePage
             people={people}
             position={position}
+            canvasRef={canvasRef}
             audioRange={audioRange}
+            micOn={micOn}
+            nearbyCount={nearbyCount}
+            onMoveTo={(nextPosition) => {
+              setPosition(nextPosition);
+              if (socket.connected) socket.emit("move", nextPosition);
+            }}
             teamMemberCount={teamMemberCount}
             onZoomIn={() =>
               setZoom((currentZoom) =>
@@ -585,13 +584,14 @@ export default function App() {
       <VoiceDock
         micOn={micOn}
         onToggleMic={toggleMic}
-        status={connectionStatus}
+        onEnableAudio={unlockAudio}
+        audioEnabled={audioStatus.includes("enabled") || audioStatus === "Voice connected"}
+        audioStatus={audioStatus}
+        micError={micError}
+        nearbyCount={nearbyCount}
         range={audioRange}
         onRangeChange={setAudioRange}
-        volume={audioVolume}
-        onVolumeChange={setAudioVolume}
-        nearbyCount={nearbyCount}
-        audioState={audioError || audioState}
+        status={connectionStatus}
       />
     </div>
   );

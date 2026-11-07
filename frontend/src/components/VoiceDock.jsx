@@ -1,40 +1,77 @@
-import { Headphones, Mic, MicOff, Volume2, Wifi } from "lucide-react";
+import {
+  Headphones,
+  Mic,
+  MicOff,
+  Volume2,
+  Wifi,
+  VolumeX,
+} from "lucide-react";
 
 export default function VoiceDock({
   micOn,
   onToggleMic,
-  status,
-  range = 22,
-  onRangeChange,
-  volume = 80,
-  onVolumeChange,
+  onEnableAudio,
+  audioEnabled,
+  audioStatus,
+  micError,
   nearbyCount = 0,
-  audioState = "Microphone is off",
+  range = 12,
+  onRangeChange,
+  status,
 }) {
   return (
-    <div className="audio-dock" aria-label="Proximity voice controls">
+    <section className="audio-dock" aria-label="Voice controls">
       <div className="dock-status">
         <span className="dock-wave"><Volume2 size={18} /></span>
         <div>
           <strong>Proximity voice</strong>
-          <small>{micOn ? `${nearbyCount} teammate(s) in range` : audioState}</small>
+          <small title={audioStatus}>{audioStatus}</small>
         </div>
       </div>
-      <span className="dock-separator" />
-      <button type="button" className={`mic-button ${micOn ? "mic-active" : ""}`} onClick={onToggleMic}>
-        {micOn ? <Mic size={17} /> : <MicOff size={17} />}
-        {micOn ? "Mic on" : "Enable mic"}
-      </button>
-      <label className="audio-range-control">
-        <span>Range <b>{range}</b></span>
-        <input aria-label="Voice range" type="range" min="5" max="45" step="1" value={range} onChange={(event) => onRangeChange?.(Number(event.target.value))} />
+
+      <div className="dock-actions">
+        <button
+          type="button"
+          className={`mic-button ${micOn ? "mic-active" : ""}`}
+          onClick={onToggleMic}
+          aria-pressed={micOn}
+        >
+          {micOn ? <Mic size={17} /> : <MicOff size={17} />}
+          {micOn ? "Mic on" : "Enable mic"}
+        </button>
+
+        <button
+          type="button"
+          className={`headphone-button ${audioEnabled ? "audio-unlocked" : ""}`}
+          onClick={onEnableAudio}
+          title="Enable speaker playback"
+          aria-label="Enable speaker playback"
+        >
+          {audioEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          <span className="audio-button-label">Enable audio</span>
+        </button>
+      </div>
+
+      <label className="range-control">
+        <span>Range <strong>{range}%</strong></span>
+        <input
+          type="range"
+          min="5"
+          max="25"
+          step="1"
+          value={range}
+          onChange={(event) => onRangeChange?.(Number(event.target.value))}
+          aria-label="Voice range"
+        />
+        <small>{nearbyCount} nearby</small>
       </label>
-      <label className="audio-volume-control" title="Speaker volume">
-        <Headphones size={16} />
-        <input aria-label="Speaker volume" type="range" min="0" max="100" step="5" value={volume} onChange={(event) => onVolumeChange?.(Number(event.target.value))} />
-      </label>
-      <span className="dock-separator dock-last-separator" />
-      <div className="dock-network"><Wifi size={15} /><span>{status}</span></div>
-    </div>
+
+      <div className="dock-network" title={`Connection: ${status}`}>
+        <Wifi size={15} />
+        <span>{status}</span>
+      </div>
+
+      {micError && <p className="voice-error" role="alert">{micError}</p>}
+    </section>
   );
 }

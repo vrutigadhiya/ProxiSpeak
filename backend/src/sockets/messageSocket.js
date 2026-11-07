@@ -56,6 +56,22 @@ function registerMessageSocket(io) {
         isTyping: false,
       });
     });
+
+    // WebRTC signaling: the server relays SDP and ICE only; audio stays peer-to-peer.
+    socket.on("voice:offer", ({ to, offer } = {}) => {
+      if (typeof to !== "string" || !offer || !io.sockets.sockets.has(to)) return;
+      io.to(to).emit("voice:offer", { from: socket.id, offer });
+    });
+
+    socket.on("voice:answer", ({ to, answer } = {}) => {
+      if (typeof to !== "string" || !answer || !io.sockets.sockets.has(to)) return;
+      io.to(to).emit("voice:answer", { from: socket.id, answer });
+    });
+
+    socket.on("voice:ice", ({ to, candidate } = {}) => {
+      if (typeof to !== "string" || !candidate || !io.sockets.sockets.has(to)) return;
+      io.to(to).emit("voice:ice", { from: socket.id, candidate });
+    });
   });
 }
 
