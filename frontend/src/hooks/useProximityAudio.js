@@ -200,16 +200,6 @@ export default function useProximityAudio({
 
     peersRef.current.set(peerId, record);
 
-    // Attach microphone if already enabled.
-    const localTrack =
-      localStreamRef.current?.getAudioTracks?.()[0];
-
-    if (localTrack) {
-      transceiver.sender.replaceTrack(localTrack).catch((error) => {
-        console.warn("Could not attach microphone:", error);
-      });
-    }
-
     // Send ICE candidates.
     pc.onicecandidate = (event) => {
       if (event.candidate && socket.connected) {
@@ -351,82 +341,76 @@ export default function useProximityAudio({
       setNearbyCount(nearby.length);
     }
 
-    const desiredPeers = new Set();
+   
+const desiredPeers = new Set();
 
-    for (const person of nearby) {
-      if (!micOnRef.current && !person.micOn) continue;
+const localTrack = micOnRef.current
+  ? localStreamRef.current?.getAudioTracks?.()[0] || null
+  : null;
 
-      desiredPeers.add(person.id);
+for (const person of nearby) {
+  if (!person?.id || person.id === socket.id) continue;
 
-      const record = createPeer(person.id);
+  if (!micOnRef.current && !person.micOn) continue;
 
-      // Only the user with the greater socket ID starts the offer.
-      if (String(socket.id) > String(person.id)) {
-        await enqueuePeerTask(record, async () => {
-          const pc = record.pc;
+  desiredPeers.add(person.id);
 
-          if (
-            pc.signalingState === "closed" ||
-            record.offered ||
-            record.makingOffer ||
-            pc.signalingState !== "stable"
-          ) {
-            return;
-          }
+  const record = createPeer(person.id);
 
-          record.makingOffer = true;
+  await enqueuePeerTask(record, async () => {
+    const pc = record.pc;
 
-          try {
-            const offer = await pc.createOffer();
+    if (pc.signalingState === "closed") return;
 
-            if (pc.signalingState !== "stable") return;
+    try {
+      await record.sender.replaceTrack(localTrack);
+    } catch (error) {
+      console.error("Could not attach local microphone:", error);
+      return;
+    }
 
-            await pc.setLocalDescription(offer);
+    if (
+      String(socket.id) > String(person.id) &&
+      !record.offered &&
+      !record.makingOffer &&
+      pc.signalingState === "stable"
+    ) {
+      record.makingOffer = true;
 
-            if (pc.signalingState === "have-local-offer") {
-              record.offered = true;
+      try {
+        const offer = await pc.createOffer();
 
-              if (socket.connected) {
-                socket.emit("voice:offer", {
-                  to: person.id,
-                  offer: pc.localDescription,
-                });
-              }
-            }
-          } catch (error) {
-            record.offered = false;
+        if (pc.signalingState !== "stable") return;
 
-            console.error(
-              "Could not start voice connection:",
-              error
-            );
-          } finally {
-            record.makingOffer = false;
-          }
-        });
+        await pc.setLocalDescription(offer);
+
+        if (
+          pc.signalingState === "have-local-offer" &&
+          socket.connected
+        ) {
+          record.offered = true;
+
+          socket.emit("voice:offer", {
+            to: person.id,
+            offer: pc.localDescription,
+          });
+        }
+      } catch (error) {
+        record.offered = false;
+        console.error("Could not start voice connection:", error);
+      } finally {
+        record.makingOffer = false;
       }
     }
+  });
+}
 
-    // Close connections to users who are no longer nearby.
-    for (const peerId of peersRef.current.keys()) {
-      if (!desiredPeers.has(peerId)) {
-        closePeer(peerId);
-      }
-    }
-
-    // Update microphone tracks.
-    const localTrack = micOnRef.current
-      ? localStreamRef.current?.getAudioTracks?.()[0] || null
-      : null;
-
-    for (const record of peersRef.current.values()) {
-      if (record.pc.signalingState === "closed") continue;
-
-      record.sender.replaceTrack(localTrack).catch((error) => {
-        console.warn("Could not update microphone track:", error);
-      });
-    }
-  }, [canvasRef, closePeer, createPeer]);
+for (const peerId of peersRef.current.keys()) {
+  if (!desiredPeers.has(peerId)) {
+    closePeer(peerId);
+  }
+}
+}, [canvasRef, closePeer, createPeer]);
 
   // Register WebRTC signaling events.
   useEffect(() => {
@@ -489,7 +473,14 @@ export default function useProximityAudio({
             return;
           }
 
-          await pc.setRemoteDescription(offer);
+          // Attach this device's microphone before creating the answer.
+const localTrack = micOnRef.current
+  ? localStreamRef.current?.getAudioTracks?.()[0] || null
+  : null;
+
+await record.sender.replaceTrack(localTrack);
+
+await pc.setRemoteDescription(offer);
 
           record.lastRemoteOfferSdp = offer.sdp;
           record.ignoreOffer = false;
