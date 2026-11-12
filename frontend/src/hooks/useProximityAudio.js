@@ -61,6 +61,7 @@ export default function useProximityAudio({
   const localStreamRef = useRef(null);
   const peersRef = useRef(new Map());
   const audioElementsRef = useRef(new Map());
+  const syncVersionRef = useRef(0);
 
   const micOnRef = useRef(micOn);
   const usersRef = useRef(remoteUsers);
@@ -311,7 +312,9 @@ export default function useProximityAudio({
 
   // Find nearby teammates and establish connections.
   const syncNearbyPeers = useCallback(async () => {
-    if (!socket.connected || !positionRef.current) return;
+  if (!socket.connected || !positionRef.current) return;
+
+  const syncVersion = ++syncVersionRef.current;
 
     const rect = canvasRef?.current?.getBoundingClientRect?.();
 
@@ -343,6 +346,85 @@ export default function useProximityAudio({
 
    
 const desiredPeers = new Set();
+
+for (const person of nearby) {
+  if (!person?.id || person.id === socket.id) continue;
+
+  if (!micOnRef.current && !person.micOn) continue;
+
+  desiredPeers.add(person.id);
+
+  const record = createPeer(person.id);
+
+  await enqueuePeerTask(record, async () => {
+    // Ignore outdated synchronization tasks.
+    if (syncVersion !== syncVersionRef.current) return;
+
+    const pc = record.pc;
+
+    if (pc.signalingState === "closed") return;
+
+    // Always read the latest microphone state.
+    const localTrack = micOnRef.current
+      ? localStreamRef.current?.getAudioTracks?.()[0] || null
+      : null;
+
+    try {
+      await record.sender.replaceTrack(localTrack);
+    } catch (error) {
+      console.error("Could not attach local microphone:", error);
+      return;
+    }
+
+    if (
+      String(socket.id) > String(person.id) &&
+      !record.offered &&
+      !record.makingOffer &&
+      pc.signalingState === "stable"
+    ) {
+      record.makingOffer = true;
+
+      try {
+        const offer = await pc.createOffer();
+
+        if (
+          syncVersion !== syncVersionRef.current ||
+          pc.signalingState !== "stable"
+        ) {
+          return;
+        }
+
+        await pc.setLocalDescription(offer);
+
+        if (
+          pc.signalingState === "have-local-offer" &&
+          socket.connected
+        ) {
+          record.offered = true;
+
+          socket.emit("voice:offer", {
+            to: person.id,
+            offer: pc.localDescription,
+          });
+        }
+      } catch (error) {
+        record.offered = false;
+        console.error("Could not start voice connection:", error);
+      } finally {
+        record.makingOffer = false;
+      }
+    }
+  });
+}
+
+// Do not let an older proximity check close newer connections.
+if (syncVersion !== syncVersionRef.current) return;
+
+for (const peerId of peersRef.current.keys()) {
+  if (!desiredPeers.has(peerId)) {
+    closePeer(peerId);
+  }
+}
 
 const localTrack = micOnRef.current
   ? localStreamRef.current?.getAudioTracks?.()[0] || null
