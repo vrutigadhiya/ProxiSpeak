@@ -18,6 +18,17 @@ const ICE_SERVERS = [
     : []),
 ];
 
+// Run WebRTC operations one at a time for each peer.
+function enqueuePeerTask(record, task) {
+  const next = record.signalQueue.then(task, task);
+
+  record.signalQueue = next.catch((error) => {
+    console.warn("WebRTC signaling operation failed:", error);
+  });
+
+  return next;
+}
+
 export default function useProximityAudio({
   remoteUsers = [],
   position,
@@ -40,14 +51,13 @@ export default function useProximityAudio({
   const positionRef = useRef(position);
   const rangeRef = useRef(range);
   const mountedRef = useRef(true);
-  const audioUnlockedRef = useRef(false);
 
   micOnRef.current = micOn;
   usersRef.current = remoteUsers;
   positionRef.current = position;
   rangeRef.current = range;
 
-  // Remove a remote audio element.
+  // Remove remote audio.
   const removeRemoteAudio = useCallback((peerId) => {
     const audio = audioElementsRef.current.get(peerId);
 
@@ -79,7 +89,7 @@ export default function useProximityAudio({
     [removeRemoteAudio]
   );
 
-  // Create one peer connection for each nearby teammate.
+  // Create one peer connection per teammate.
   const createPeer = useCallback((peerId) => {
     const existing = peersRef.current.get(peerId);
 
@@ -89,22 +99,25 @@ export default function useProximityAudio({
       iceServers: ICE_SERVERS,
     });
 
-    const audioTransceiver = pc.addTransceiver("audio", {
+    const transceiver = pc.addTransceiver("audio", {
       direction: "sendrecv",
     });
 
     const record = {
       pc,
-      sender: audioTransceiver.sender,
+      sender: transceiver.sender,
       pendingIce: [],
-      offered: false,
 
-      // WebRTC perfect-negotiation flags.
+      // Negotiation flags.
+      offered: false,
       makingOffer: false,
       ignoreOffer: false,
       isPolite: String(socket.id) < String(peerId),
 
-      // Prevent duplicate signal processing.
+      // Serialize all signaling operations.
+      signalQueue: Promise.resolve(),
+
+      // Prevent duplicate offers.
       processingOffer: false,
       processingAnswer: false,
       lastRemoteOfferSdp: null,
@@ -112,16 +125,17 @@ export default function useProximityAudio({
 
     peersRef.current.set(peerId, record);
 
-    // Attach the microphone if it is already enabled.
-    const localTrack = localStreamRef.current?.getAudioTracks?.()[0];
+    // Attach microphone if already enabled.
+    const localTrack =
+      localStreamRef.current?.getAudioTracks?.()[0];
 
     if (localTrack) {
-      audioTransceiver.sender.replaceTrack(localTrack).catch((error) => {
-        console.warn("Could not attach microphone track:", error);
+      transceiver.sender.replaceTrack(localTrack).catch((error) => {
+        console.warn("Could not attach microphone:", error);
       });
     }
 
-    // Send ICE candidates to the other user.
+    // Send ICE candidates.
     pc.onicecandidate = (event) => {
       if (event.candidate && socket.connected) {
         socket.emit("voice:ice", {
@@ -205,13 +219,17 @@ export default function useProximityAudio({
 
   // Add ICE candidates received before the remote description.
   const flushPendingIce = useCallback(async (record) => {
-    if (!record.pc.remoteDescription) return;
+    const pc = record.pc;
+
+    if (!pc.remoteDescription) return;
 
     const queued = record.pendingIce.splice(0);
 
     for (const candidate of queued) {
+      if (pc.signalingState === "closed") return;
+
       try {
-        await record.pc.addIceCandidate(candidate);
+        await pc.addIceCandidate(candidate);
       } catch (error) {
         console.warn("Could not add queued ICE candidate:", error);
       }
@@ -236,15 +254,19 @@ export default function useProximityAudio({
       if (!person?.id || person.id === socket.id) return false;
 
       const dx =
-        ((Number(person.x) - Number(currentPosition.x)) / 100) * width;
+        ((Number(person.x) - Number(currentPosition.x)) / 100) *
+        width;
 
       const dy =
-        ((Number(person.y) - Number(currentPosition.y)) / 100) * height;
+        ((Number(person.y) - Number(currentPosition.y)) / 100) *
+        height;
 
       return Math.hypot(dx, dy) <= radiusPx;
     });
 
-    setNearbyCount(nearby.length);
+    if (mountedRef.current) {
+      setNearbyCount(nearby.length);
+    }
 
     const desiredPeers = new Set();
 
@@ -255,33 +277,50 @@ export default function useProximityAudio({
 
       const record = createPeer(person.id);
 
-      // Only one side starts the initial offer.
-      // The perfect-negotiation handlers manage collisions.
-      if (
-        !record.offered &&
-        String(socket.id) > String(person.id) &&
-        record.pc.signalingState === "stable"
-      ) {
-        record.offered = true;
-        record.makingOffer = true;
+      // Only the user with the greater socket ID starts the offer.
+      if (String(socket.id) > String(person.id)) {
+        await enqueuePeerTask(record, async () => {
+          const pc = record.pc;
 
-        try {
-          const offer = await record.pc.createOffer();
-
-          await record.pc.setLocalDescription(offer);
-
-          if (socket.connected) {
-            socket.emit("voice:offer", {
-              to: person.id,
-              offer: record.pc.localDescription,
-            });
+          if (
+            pc.signalingState === "closed" ||
+            record.offered ||
+            record.makingOffer ||
+            pc.signalingState !== "stable"
+          ) {
+            return;
           }
-        } catch (error) {
-          record.offered = false;
-          console.error("Could not start voice connection:", error);
-        } finally {
-          record.makingOffer = false;
-        }
+
+          record.makingOffer = true;
+
+          try {
+            const offer = await pc.createOffer();
+
+            if (pc.signalingState !== "stable") return;
+
+            await pc.setLocalDescription(offer);
+
+            if (pc.signalingState === "have-local-offer") {
+              record.offered = true;
+
+              if (socket.connected) {
+                socket.emit("voice:offer", {
+                  to: person.id,
+                  offer: pc.localDescription,
+                });
+              }
+            }
+          } catch (error) {
+            record.offered = false;
+
+            console.error(
+              "Could not start voice connection:",
+              error
+            );
+          } finally {
+            record.makingOffer = false;
+          }
+        });
       }
     }
 
@@ -292,12 +331,14 @@ export default function useProximityAudio({
       }
     }
 
-    // Update microphone tracks for all existing connections.
+    // Update microphone tracks.
     const localTrack = micOnRef.current
       ? localStreamRef.current?.getAudioTracks?.()[0] || null
       : null;
 
     for (const record of peersRef.current.values()) {
+      if (record.pc.signalingState === "closed") continue;
+
       record.sender.replaceTrack(localTrack).catch((error) => {
         console.warn("Could not update microphone track:", error);
       });
@@ -309,139 +350,176 @@ export default function useProximityAudio({
     mountedRef.current = true;
 
     // Handle incoming offers.
-    const onOffer = async ({ from, offer } = {}) => {
+    const onOffer = ({ from, offer } = {}) => {
       if (!from || !offer) return;
 
       const record = createPeer(from);
-      const pc = record.pc;
 
-      // Ignore duplicate offers.
-      if (
-        record.processingOffer ||
-        record.lastRemoteOfferSdp === offer.sdp
-      ) {
-        console.warn("Ignoring duplicate voice offer:", from);
-        return;
-      }
+      enqueuePeerTask(record, async () => {
+        const pc = record.pc;
 
-      record.processingOffer = true;
+        if (pc.signalingState === "closed") return;
 
-      try {
+        // Ignore an already processed duplicate offer.
+        if (
+          record.lastRemoteOfferSdp &&
+          record.lastRemoteOfferSdp === offer.sdp &&
+          pc.signalingState === "stable"
+        ) {
+          console.warn("Ignoring duplicate voice offer:", from);
+          return;
+        }
+
         const offerCollision =
-          record.makingOffer || pc.signalingState !== "stable";
+          record.makingOffer ||
+          pc.signalingState !== "stable";
 
-        // The impolite peer ignores colliding offers.
-        record.ignoreOffer = !record.isPolite && offerCollision;
+        // The impolite peer ignores simultaneous offers.
+        record.ignoreOffer =
+          !record.isPolite && offerCollision;
 
         if (record.ignoreOffer) {
           console.warn("Ignoring conflicting voice offer:", from);
           return;
         }
 
-        // Roll back our own offer if the polite peer receives a collision.
-        if (
-          offerCollision &&
-          record.isPolite &&
-          pc.signalingState === "have-local-offer"
-        ) {
-          await pc.setLocalDescription({
-            type: "rollback",
-          });
-        }
+        record.processingOffer = true;
 
-        // Do not answer if the connection is still in an invalid state.
-        if (pc.signalingState !== "stable") {
+        try {
+          // Roll back our own offer if we are the polite peer.
+          if (
+            offerCollision &&
+            record.isPolite &&
+            pc.signalingState === "have-local-offer"
+          ) {
+            await pc.setLocalDescription({
+              type: "rollback",
+            });
+          }
+
+          // Only process an offer in a valid state.
+          if (pc.signalingState !== "stable") {
+            console.warn(
+              "Cannot process offer in state:",
+              pc.signalingState
+            );
+            return;
+          }
+
+          await pc.setRemoteDescription(offer);
+
+          record.lastRemoteOfferSdp = offer.sdp;
+          record.ignoreOffer = false;
+
+          // createAnswer is valid only in this state.
+          if (pc.signalingState !== "have-remote-offer") {
+            console.warn(
+              "Answer skipped. Current state:",
+              pc.signalingState
+            );
+            return;
+          }
+
+          await flushPendingIce(record);
+
+          const answer = await pc.createAnswer();
+
+          // Check again before setting the local answer.
+          if (pc.signalingState !== "have-remote-offer") {
+            console.warn(
+              "Local answer skipped. Current state:",
+              pc.signalingState
+            );
+            return;
+          }
+
+          await pc.setLocalDescription(answer);
+
+          if (
+            pc.signalingState === "stable" &&
+            socket.connected
+          ) {
+            socket.emit("voice:answer", {
+              to: from,
+              answer: pc.localDescription,
+            });
+          }
+        } catch (error) {
+          console.error("Could not answer voice call:", error);
+        } finally {
+          record.processingOffer = false;
+        }
+      });
+    };
+
+    // Handle incoming answers.
+    const onAnswer = ({ from, answer } = {}) => {
+      if (!from || !answer) return;
+
+      const record = peersRef.current.get(from);
+
+      if (!record) return;
+
+      enqueuePeerTask(record, async () => {
+        const pc = record.pc;
+
+        if (
+          pc.signalingState === "closed" ||
+          pc.signalingState !== "have-local-offer" ||
+          record.processingAnswer
+        ) {
           console.warn(
-            "Cannot process offer in state:",
+            "Ignoring outdated answer:",
+            from,
             pc.signalingState
           );
           return;
         }
 
-        await pc.setRemoteDescription(offer);
+        record.processingAnswer = true;
 
-        record.lastRemoteOfferSdp = offer.sdp;
-
-        if (pc.signalingState !== "have-remote-offer") {
-          return;
+        try {
+          await pc.setRemoteDescription(answer);
+          await flushPendingIce(record);
+        } catch (error) {
+          console.error(
+            "Could not accept voice answer:",
+            error
+          );
+        } finally {
+          record.processingAnswer = false;
         }
-
-        await flushPendingIce(record);
-
-        const answer = await pc.createAnswer();
-
-        await pc.setLocalDescription(answer);
-
-        if (socket.connected) {
-          socket.emit("voice:answer", {
-            to: from,
-            answer: pc.localDescription,
-          });
-        }
-      } catch (error) {
-        console.error("Could not answer voice call:", error);
-      } finally {
-        record.processingOffer = false;
-      }
-    };
-
-    // Handle incoming answers.
-    const onAnswer = async ({ from, answer } = {}) => {
-      const record = peersRef.current.get(from);
-
-      if (!record || !answer) return;
-
-      const pc = record.pc;
-
-      // An answer is accepted only after sending a local offer.
-      if (
-        record.processingAnswer ||
-        pc.signalingState !== "have-local-offer"
-      ) {
-        console.warn(
-          "Ignoring duplicate or outdated answer:",
-          from,
-          pc.signalingState
-        );
-        return;
-      }
-
-      record.processingAnswer = true;
-
-      try {
-        await pc.setRemoteDescription(answer);
-        await flushPendingIce(record);
-      } catch (error) {
-        console.error("Could not accept voice answer:", error);
-      } finally {
-        record.processingAnswer = false;
-      }
+      });
     };
 
     // Handle incoming ICE candidates.
-    const onIce = async ({ from, candidate } = {}) => {
+    const onIce = ({ from, candidate } = {}) => {
       if (!from || !candidate) return;
 
       const record = createPeer(from);
 
-      if (record.ignoreOffer) return;
+      enqueuePeerTask(record, async () => {
+        const pc = record.pc;
 
-      if (!record.pc.remoteDescription) {
-        record.pendingIce.push(candidate);
-        return;
-      }
+        if (pc.signalingState === "closed") return;
 
-      try {
-        await record.pc.addIceCandidate(candidate);
-      } catch (error) {
-        console.warn("Could not add ICE candidate:", error);
-      }
+        if (record.ignoreOffer) return;
+
+        if (!pc.remoteDescription) {
+          record.pendingIce.push(candidate);
+          return;
+        }
+
+        try {
+          await pc.addIceCandidate(candidate);
+        } catch (error) {
+          console.warn("Could not add ICE candidate:", error);
+        }
+      });
     };
 
     const onPeerLeft = ({ id } = {}) => {
-      if (id) {
-        closePeer(id);
-      }
+      if (id) closePeer(id);
     };
 
     const onDisconnect = () => {
@@ -490,12 +568,12 @@ export default function useProximityAudio({
     syncNearbyPeers,
   ]);
 
-  // Recheck proximity when users, position, or range changes.
+  // Recheck proximity when users, position, range, or mic changes.
   useEffect(() => {
     syncNearbyPeers();
   }, [remoteUsers, position, range, micOn, syncNearbyPeers]);
 
-  // Recalculate when the responsive canvas changes size.
+  // Recalculate when the canvas changes size.
   useEffect(() => {
     const element = canvasRef?.current;
 
@@ -512,7 +590,7 @@ export default function useProximityAudio({
     return () => observer.disconnect();
   }, [canvasRef, syncNearbyPeers]);
 
-  // Enable or mute the local microphone.
+  // Enable or mute microphone.
   const toggleMic = useCallback(async () => {
     setMicError("");
 
@@ -583,10 +661,8 @@ export default function useProximityAudio({
     }
   }, [syncNearbyPeers]);
 
-  // Unlock remote audio after the user clicks Enable Audio.
+  // Unlock remote audio after a user click.
   const unlockAudio = useCallback(async () => {
-    audioUnlockedRef.current = true;
-
     let played = 0;
 
     for (const audio of audioElementsRef.current.values()) {
