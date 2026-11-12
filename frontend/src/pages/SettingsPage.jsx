@@ -7,10 +7,34 @@ import {
   Check,
   Moon,
   Sun,
+  Mic,
+  Headphones,
+  RefreshCw,
+  Play,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-export default function SettingsPage() {
+export default function SettingsPage({
+  audioStatus = "Audio is not connected",
+  micOn = false,
+  micError = "",
+  audioInputDevices = [],
+  audioOutputDevices = [],
+  selectedInputId = "",
+  selectedOutputId = "",
+  volume = 100,
+  micLevel = 0,
+  audioRange = 12,
+  onInputChange,
+  onOutputChange,
+  onVolumeChange,
+  onRangeChange,
+  onTestMicrophone,
+  onTestSpeaker,
+  onEnableAudio,
+  onToggleMic,
+  onRefreshDevices,
+}) {
   const [user, setUser] = useState(() => {
     try {
       return JSON.parse(
@@ -250,24 +274,68 @@ export default function SettingsPage() {
           ))}
         </div>
 
-        {/* Audio */}
-        <article className="setting-row">
-          <div className="setting-icon">
-            <Volume2 size={20} />
-          </div>
-
+        {/* Audio preferences */}
+        <article className="setting-row audio-settings-heading">
+          <div className="setting-icon"><Volume2 size={20} /></div>
           <div className="setting-copy">
             <h3>Audio preferences</h3>
-            <p>
-              Real microphone and speaker configuration is not
-              implemented yet.
-            </p>
+            <p>Choose your microphone and speaker, test both devices, and adjust voice range.</p>
+          </div>
+          <span className={`audio-state-pill ${micOn ? "is-on" : ""}`}>{micOn ? "Microphone on" : "Microphone off"}</span>
+        </article>
+
+        <section className="audio-settings-panel" aria-label="Audio device settings">
+          <div className="audio-setting-field">
+            <label htmlFor="audio-input-device"><Mic size={16} /> Microphone input</label>
+            <select id="audio-input-device" value={selectedInputId} onChange={(event) => onInputChange?.(event.target.value)}>
+              <option value="">Default microphone</option>
+              {audioInputDevices.map((device, index) => (
+                <option key={device.deviceId || index} value={device.deviceId}>
+                  {device.label || `Microphone ${index + 1}`}
+                </option>
+              ))}
+            </select>
+            <div className="audio-field-actions">
+              <button type="button" className="secondary-button" onClick={onTestMicrophone}><Play size={14} /> Test microphone</button>
+              <span className="audio-level-track" aria-label={`Microphone level ${micLevel}%`}><i style={{ width: `${micLevel}%` }} /></span>
+            </div>
           </div>
 
-          <span className="settings-coming-soon">
-            Coming soon
-          </span>
-        </article>
+          <div className="audio-setting-field">
+            <label htmlFor="audio-output-device"><Headphones size={16} /> Speaker output</label>
+            <select id="audio-output-device" value={selectedOutputId} onChange={(event) => onOutputChange?.(event.target.value)}>
+              <option value="">Default speaker</option>
+              {audioOutputDevices.map((device, index) => (
+                <option key={device.deviceId || index} value={device.deviceId}>
+                  {device.label || `Speaker ${index + 1}`}
+                </option>
+              ))}
+            </select>
+            <div className="audio-field-actions">
+              <button type="button" className="secondary-button" onClick={onTestSpeaker}><Play size={14} /> Test speaker</button>
+              <button type="button" className="secondary-button" onClick={onEnableAudio}><Volume2 size={14} /> Enable playback</button>
+            </div>
+          </div>
+
+          <div className="audio-setting-field">
+            <label htmlFor="audio-volume">Speaker volume <strong>{volume}%</strong></label>
+            <input id="audio-volume" className="audio-range-input" type="range" min="0" max="100" step="5" value={volume} onChange={(event) => onVolumeChange?.(Number(event.target.value))} />
+          </div>
+
+          <div className="audio-setting-field">
+            <label htmlFor="audio-proximity-range">Proximity voice range <strong>{audioRange}%</strong></label>
+            <input id="audio-proximity-range" className="audio-range-input" type="range" min="5" max="25" step="1" value={audioRange} onChange={(event) => onRangeChange?.(Number(event.target.value))} />
+            <small>Teammates can hear you when they are within this distance in the office.</small>
+          </div>
+
+          <div className="audio-settings-footer">
+            <span role="status">{audioStatus}</span>
+            <button type="button" className="secondary-button" onClick={onRefreshDevices}><RefreshCw size={14} /> Refresh devices</button>
+            <button type="button" className="primary-button" onClick={onToggleMic}>{micOn ? "Mute microphone" : "Enable microphone"}</button>
+          </div>
+          {micError && <p className="audio-settings-error" role="alert">{micError}</p>}
+          <p className="audio-settings-note">Device selection depends on browser support. On iPhone and some Android browsers, speaker routing is controlled by the operating system. Use HTTPS and allow microphone access.</p>
+        </section>
 
         {/* Appearance */}
         <article className="setting-row">

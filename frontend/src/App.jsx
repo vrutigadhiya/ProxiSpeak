@@ -92,6 +92,19 @@ export default function App() {
     micError,
     nearbyCount,
     unlockAudio,
+    audioUnlocked,
+    audioInputDevices,
+    audioOutputDevices,
+    selectedInputId,
+    selectedOutputId,
+    volume,
+    micLevel,
+    setAudioInputDevice,
+    setAudioOutputDevice,
+    setVolume,
+    refreshAudioDevices,
+    testMicrophone,
+    testSpeaker,
   } = useProximityAudio({
     remoteUsers,
     position,
@@ -550,7 +563,27 @@ export default function App() {
 
         {/* Settings page */}
         {activePage === "Settings" && (
-          <SettingsPage />
+          <SettingsPage
+            audioStatus={audioStatus}
+            micOn={micOn}
+            micError={micError}
+            audioInputDevices={audioInputDevices}
+            audioOutputDevices={audioOutputDevices}
+            selectedInputId={selectedInputId}
+            selectedOutputId={selectedOutputId}
+            volume={volume}
+            micLevel={micLevel}
+            audioRange={audioRange}
+            onInputChange={setAudioInputDevice}
+            onOutputChange={setAudioOutputDevice}
+            onVolumeChange={setVolume}
+            onRangeChange={setAudioRange}
+            onTestMicrophone={testMicrophone}
+            onTestSpeaker={testSpeaker}
+            onEnableAudio={unlockAudio}
+            onToggleMic={toggleMic}
+            onRefreshDevices={refreshAudioDevices}
+          />
         )}
 
         {/* Messages page */}
@@ -585,7 +618,7 @@ export default function App() {
         micOn={micOn}
         onToggleMic={toggleMic}
         onEnableAudio={unlockAudio}
-        audioEnabled={audioStatus.includes("enabled") || audioStatus === "Voice connected"}
+        audioEnabled={audioUnlocked}
         audioStatus={audioStatus}
         micError={micError}
         nearbyCount={nearbyCount}

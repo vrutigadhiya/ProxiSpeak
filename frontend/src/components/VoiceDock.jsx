@@ -44,11 +44,11 @@ export default function VoiceDock({
           type="button"
           className={`headphone-button ${audioEnabled ? "audio-unlocked" : ""}`}
           onClick={onEnableAudio}
-          title="Enable speaker playback"
-          aria-label="Enable speaker playback"
+          title={audioEnabled ? "Speaker playback is enabled" : "Enable speaker playback"}
+          aria-label={audioEnabled ? "Speaker playback enabled" : "Enable speaker playback"}
         >
           {audioEnabled ? <Volume2 size={18} /> : <VolumeX size={18} />}
-          <span className="audio-button-label">Enable audio</span>
+          <span className="audio-button-label">{audioEnabled ? "Audio on" : "Enable audio"}</span>
         </button>
       </div>
 

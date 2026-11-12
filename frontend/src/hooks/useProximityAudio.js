@@ -41,6 +41,20 @@ export default function useProximityAudio({
   );
   const [micError, setMicError] = useState("");
   const [nearbyCount, setNearbyCount] = useState(0);
+  const [audioInputDevices, setAudioInputDevices] = useState([]);
+  const [audioOutputDevices, setAudioOutputDevices] = useState([]);
+  const [selectedInputId, setSelectedInputId] = useState(
+    () => localStorage.getItem("proxispeak_audio_input") || ""
+  );
+  const [selectedOutputId, setSelectedOutputId] = useState(
+    () => localStorage.getItem("proxispeak_audio_output") || ""
+  );
+  const [volume, setVolumeState] = useState(() => {
+    const saved = Number(localStorage.getItem("proxispeak_audio_volume"));
+    return Number.isFinite(saved) && saved >= 0 && saved <= 100 ? saved : 100;
+  });
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [micLevel, setMicLevel] = useState(0);
 
   const localStreamRef = useRef(null);
   const peersRef = useRef(new Map());
@@ -51,11 +65,17 @@ export default function useProximityAudio({
   const positionRef = useRef(position);
   const rangeRef = useRef(range);
   const mountedRef = useRef(true);
+  const selectedInputRef = useRef(selectedInputId);
+  const selectedOutputRef = useRef(selectedOutputId);
+  const volumeRef = useRef(volume);
 
   micOnRef.current = micOn;
   usersRef.current = remoteUsers;
   positionRef.current = position;
   rangeRef.current = range;
+  selectedInputRef.current = selectedInputId;
+  selectedOutputRef.current = selectedOutputId;
+  volumeRef.current = volume;
 
   // Remove remote audio.
   const removeRemoteAudio = useCallback((peerId) => {
@@ -158,7 +178,7 @@ export default function useProximityAudio({
         audio.autoplay = true;
         audio.playsInline = true;
         audio.controls = false;
-        audio.volume = 1;
+        audio.volume = volumeRef.current / 100;
 
         audio.setAttribute("aria-hidden", "true");
         audio.dataset.proxispeakPeer = peerId;
@@ -173,6 +193,12 @@ export default function useProximityAudio({
         audioElementsRef.current.set(peerId, audio);
       }
 
+      audio.volume = volumeRef.current / 100;
+      if (selectedOutputRef.current && typeof audio.setSinkId === "function") {
+        audio.setSinkId(selectedOutputRef.current).catch((error) => {
+          console.warn("Could not select speaker output:", error);
+        });
+      }
       audio.srcObject = remoteStream;
 
       audio.play()
@@ -623,6 +649,9 @@ export default function useProximityAudio({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
+          ...(selectedInputRef.current
+            ? { deviceId: { exact: selectedInputRef.current } }
+            : {}),
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
@@ -631,6 +660,9 @@ export default function useProximityAudio({
       });
 
       localStreamRef.current = stream;
+      const discoveredDevices = await navigator.mediaDevices.enumerateDevices();
+      setAudioInputDevices(discoveredDevices.filter((device) => device.kind === "audioinput"));
+      setAudioOutputDevices(discoveredDevices.filter((device) => device.kind === "audiooutput"));
 
       stream.getAudioTracks().forEach((track) => {
         track.enabled = true;
@@ -661,12 +693,42 @@ export default function useProximityAudio({
     }
   }, [syncNearbyPeers]);
 
-  // Unlock remote audio after a user click.
+  // Refresh available microphone and speaker devices.
+  const refreshAudioDevices = useCallback(async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      setAudioInputDevices(
+        devices.filter((device) => device.kind === "audioinput")
+      );
+      setAudioOutputDevices(
+        devices.filter((device) => device.kind === "audiooutput")
+      );
+    } catch (error) {
+      console.warn("Could not list audio devices:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshAudioDevices();
+    const onDeviceChange = () => refreshAudioDevices();
+    navigator.mediaDevices?.addEventListener?.("devicechange", onDeviceChange);
+    return () => {
+      navigator.mediaDevices?.removeEventListener?.("devicechange", onDeviceChange);
+    };
+  }, [refreshAudioDevices]);
+
+  // Unlock remote audio after a real user gesture (required by many phones).
   const unlockAudio = useCallback(async () => {
     let played = 0;
 
     for (const audio of audioElementsRef.current.values()) {
+      audio.volume = volumeRef.current / 100;
       try {
+        if (selectedOutputRef.current && typeof audio.setSinkId === "function") {
+          await audio.setSinkId(selectedOutputRef.current);
+        }
         await audio.play();
         played += 1;
       } catch (error) {
@@ -674,11 +736,149 @@ export default function useProximityAudio({
       }
     }
 
+    setAudioUnlocked(true);
     setAudioStatus(
-      played
-        ? "Audio playback enabled"
-        : "Audio ready — move near a speaking teammate"
+      played ? "Speaker playback enabled" : "Audio enabled — move near a speaking teammate"
     );
+    await refreshAudioDevices();
+  }, [refreshAudioDevices]);
+
+  const setAudioInputDevice = useCallback(async (deviceId) => {
+    setSelectedInputId(deviceId);
+    selectedInputRef.current = deviceId;
+    localStorage.setItem("proxispeak_audio_input", deviceId);
+
+    if (!micOnRef.current) return;
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+        video: false,
+      });
+      const nextTrack = stream.getAudioTracks()[0];
+      if (!nextTrack) throw new Error("Selected microphone has no audio track.");
+      nextTrack.enabled = true;
+
+      const previousStream = localStreamRef.current;
+      localStreamRef.current = stream;
+      await Promise.all(
+        [...peersRef.current.values()].map((record) =>
+          record.pc.signalingState === "closed"
+            ? Promise.resolve()
+            : record.sender.replaceTrack(nextTrack)
+        )
+      );
+      previousStream?.getTracks?.().forEach((track) => track.stop());
+      setMicError("");
+      setAudioStatus("Microphone changed successfully");
+    } catch (error) {
+      console.error("Could not change microphone:", error);
+      setMicError(error.name === "NotAllowedError"
+        ? "Microphone permission is blocked. Allow it in your browser settings."
+        : "Could not use that microphone. Choose another device.");
+    }
+  }, []);
+
+  const setAudioOutputDevice = useCallback(async (deviceId) => {
+    setSelectedOutputId(deviceId);
+    selectedOutputRef.current = deviceId;
+    localStorage.setItem("proxispeak_audio_output", deviceId);
+
+    const audioElements = [...audioElementsRef.current.values()];
+    if (audioElements.some((audio) => typeof audio.setSinkId !== "function") && deviceId) {
+      setAudioStatus("This browser does not support choosing a speaker device.");
+      return;
+    }
+    try {
+      await Promise.all(audioElements.map((audio) => audio.setSinkId(deviceId)));
+      setAudioStatus(deviceId ? "Speaker output updated" : "Default speaker selected");
+    } catch (error) {
+      console.warn("Could not change speaker:", error);
+      setMicError("Could not select that speaker. Try the default output.");
+    }
+  }, []);
+
+  const setVolume = useCallback((nextVolume) => {
+    const safeVolume = Math.max(0, Math.min(100, Number(nextVolume) || 0));
+    setVolumeState(safeVolume);
+    volumeRef.current = safeVolume;
+    localStorage.setItem("proxispeak_audio_volume", String(safeVolume));
+    audioElementsRef.current.forEach((audio) => {
+      audio.volume = safeVolume / 100;
+    });
+  }, []);
+
+  // Brief microphone-level test; this does not send audio to teammates.
+  const testMicrophone = useCallback(async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setMicError("Microphone testing requires HTTPS and a supported browser.");
+      return;
+    }
+    let testStream;
+    let context;
+    let animationFrame;
+    try {
+      testStream = await navigator.mediaDevices.getUserMedia({
+        audio: selectedInputRef.current
+          ? { deviceId: { exact: selectedInputRef.current } }
+          : true,
+      });
+      context = new AudioContext();
+      const source = context.createMediaStreamSource(testStream);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const samples = new Uint8Array(analyser.frequencyBinCount);
+      const started = performance.now();
+      const measure = () => {
+        analyser.getByteTimeDomainData(samples);
+        let peak = 0;
+        for (const sample of samples) peak = Math.max(peak, Math.abs(sample - 128));
+        setMicLevel(Math.min(100, Math.round((peak / 40) * 100)));
+        if (performance.now() - started < 3500) {
+          animationFrame = requestAnimationFrame(measure);
+        } else {
+          setMicLevel(0);
+        }
+      };
+      measure();
+      setMicError("");
+      setAudioStatus("Microphone test running — speak now");
+      await new Promise((resolve) => setTimeout(resolve, 3600));
+      setAudioStatus("Microphone test finished");
+    } catch (error) {
+      setMicError(error.name === "NotAllowedError"
+        ? "Microphone permission is blocked. Allow access and try again."
+        : "Microphone test failed. Check your selected input device.");
+    } finally {
+      if (animationFrame) cancelAnimationFrame(animationFrame);
+      testStream?.getTracks?.().forEach((track) => track.stop());
+      await context?.close?.().catch(() => {});
+    }
+  }, []);
+
+  const testSpeaker = useCallback(async () => {
+    try {
+      const context = new AudioContext();
+      await context.resume();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = 440;
+      gain.gain.value = Math.min(0.18, volumeRef.current / 100 * 0.18);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.45);
+      setAudioStatus("Speaker test played");
+      oscillator.onended = () => context.close();
+    } catch (error) {
+      setMicError("Could not play the speaker test. Check device volume and browser permissions.");
+    }
   }, []);
 
   // Mute microphone without stopping the stream.
@@ -703,5 +903,18 @@ export default function useProximityAudio({
     micError,
     nearbyCount,
     unlockAudio,
+    audioUnlocked,
+    audioInputDevices,
+    audioOutputDevices,
+    selectedInputId,
+    selectedOutputId,
+    volume,
+    micLevel,
+    setAudioInputDevice,
+    setAudioOutputDevice,
+    setVolume,
+    refreshAudioDevices,
+    testMicrophone,
+    testSpeaker,
   };
 }
