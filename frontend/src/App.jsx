@@ -92,17 +92,15 @@ export default function App() {
     micError,
     nearbyCount,
     unlockAudio,
-    audioUnlocked,
-    audioInputDevices,
-    audioOutputDevices,
-    selectedInputId,
-    selectedOutputId,
-    volume,
-    micLevel,
-    setAudioInputDevice,
-    setAudioOutputDevice,
-    setVolume,
+    audioDevices,
+    selectedInputDevice,
+    selectedOutputDevice,
+    outputVolume,
+    deviceMessage,
     refreshAudioDevices,
+    changeInputDevice,
+    changeOutputDevice,
+    changeOutputVolume,
     testMicrophone,
     testSpeaker,
   } = useProximityAudio({
@@ -564,25 +562,22 @@ export default function App() {
         {/* Settings page */}
         {activePage === "Settings" && (
           <SettingsPage
-            audioStatus={audioStatus}
-            micOn={micOn}
-            micError={micError}
-            audioInputDevices={audioInputDevices}
-            audioOutputDevices={audioOutputDevices}
-            selectedInputId={selectedInputId}
-            selectedOutputId={selectedOutputId}
-            volume={volume}
-            micLevel={micLevel}
-            audioRange={audioRange}
-            onInputChange={setAudioInputDevice}
-            onOutputChange={setAudioOutputDevice}
-            onVolumeChange={setVolume}
-            onRangeChange={setAudioRange}
+            audioDevices={audioDevices}
+            selectedInputDevice={selectedInputDevice}
+            selectedOutputDevice={selectedOutputDevice}
+            outputVolume={outputVolume}
+            deviceMessage={deviceMessage}
+            onInputDeviceChange={changeInputDevice}
+            onOutputDeviceChange={changeOutputDevice}
+            onOutputVolumeChange={changeOutputVolume}
+            onRefreshAudioDevices={refreshAudioDevices}
             onTestMicrophone={testMicrophone}
             onTestSpeaker={testSpeaker}
-            onEnableAudio={unlockAudio}
-            onToggleMic={toggleMic}
-            onRefreshDevices={refreshAudioDevices}
+            audioRange={audioRange}
+            onAudioRangeChange={setAudioRange}
+            micOn={micOn}
+            audioStatus={audioStatus}
+            onLogout={handleLogout}
           />
         )}
 
@@ -618,7 +613,7 @@ export default function App() {
         micOn={micOn}
         onToggleMic={toggleMic}
         onEnableAudio={unlockAudio}
-        audioEnabled={audioUnlocked}
+        audioEnabled={audioStatus.includes("enabled") || audioStatus === "Voice connected"}
         audioStatus={audioStatus}
         micError={micError}
         nearbyCount={nearbyCount}
