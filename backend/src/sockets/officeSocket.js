@@ -67,12 +67,55 @@ function registerOfficeSocket(io) {
     // Relay WebRTC offers, answers, and ICE candidates only between
     // members of the same virtual-office room. Media never passes through
     // this server; browsers exchange audio directly peer-to-peer.
-    socket.on("voice:signal", ({ target, signal } = {}) => {
-      if (typeof target !== "string" || !signal || !socket.rooms.has("virtual-office")) return;
-      const targetSocket = io.sockets.sockets.get(target);
-      if (!targetSocket || !targetSocket.rooms.has("virtual-office")) return;
-      io.to(target).emit("voice:signal", { from: socket.id, signal });
+    
+    // Relay WebRTC offers.
+    socket.on("voice:offer", ({ to, offer } = {}) => {
+      if (typeof to !== "string" || !offer) return;
+
+      const targetSocket = io.sockets.sockets.get(to);
+
+      if (!targetSocket || !targetSocket.rooms.has("virtual-office")) {
+        return;
+      }
+
+      io.to(to).emit("voice:offer", {
+        from: socket.id,
+        offer,
+      });
     });
+
+    // Relay WebRTC answers.
+    socket.on("voice:answer", ({ to, answer } = {}) => {
+      if (typeof to !== "string" || !answer) return;
+
+      const targetSocket = io.sockets.sockets.get(to);
+
+      if (!targetSocket || !targetSocket.rooms.has("virtual-office")) {
+        return;
+      }
+
+      io.to(to).emit("voice:answer", {
+        from: socket.id,
+        answer,
+      });
+    });
+
+    // Relay ICE candidates.
+    socket.on("voice:ice", ({ to, candidate } = {}) => {
+      if (typeof to !== "string" || !candidate) return;
+
+      const targetSocket = io.sockets.sockets.get(to);
+
+      if (!targetSocket || !targetSocket.rooms.has("virtual-office")) {
+        return;
+      }
+
+      io.to(to).emit("voice:ice", {
+        from: socket.id,
+        candidate,
+      });
+    });
+
 
     // Remove disconnected users.
     socket.on("disconnect", () => {
