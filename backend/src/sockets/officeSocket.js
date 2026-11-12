@@ -1,8 +1,8 @@
+
 function registerOfficeSocket(io) {
   const onlineUsers = new Map();
 
   io.on("connection", (socket) => {
-    // Get the user's display name from the frontend.
     const displayName =
       typeof socket.handshake.auth?.name === "string"
         ? socket.handshake.auth.name.trim().slice(0, 60)
@@ -19,22 +19,18 @@ function registerOfficeSocket(io) {
 
     console.log(`${user.name} connected:`, socket.id);
 
-    // Save the connected user.
     onlineUsers.set(socket.id, user);
 
-    // Join the virtual office.
     socket.join("virtual-office");
 
-    // Send the current online users to the new connection.
     socket.emit(
       "office-users",
       Array.from(onlineUsers.values())
     );
 
-    // Notify everyone else that this user has joined.
     socket.to("virtual-office").emit("user-joined", user);
 
-    // Synchronize movement.
+    // Synchronize user movement.
     socket.on("move", (position) => {
       if (
         !position ||
@@ -64,21 +60,36 @@ function registerOfficeSocket(io) {
       });
     });
 
-    // Relay WebRTC offers, answers, and ICE candidates only between
-    // members of the same virtual-office room. Media never passes through
-    // this server; browsers exchange audio directly peer-to-peer.
-    
-    // Relay WebRTC offers.
-    socket.on("voice:offer", ({ to, offer } = {}) => {
-      if (typeof to !== "string" || !offer) return;
-
-      const targetSocket = io.sockets.sockets.get(to);
-
-      if (!targetSocket || !targetSocket.rooms.has("virtual-office")) {
-        return;
+    // Check that the target is connected to the virtual office.
+    const getValidTarget = (targetId) => {
+      if (
+        typeof targetId !== "string" ||
+        !socket.rooms.has("virtual-office")
+      ) {
+        return null;
       }
 
-      io.to(to).emit("voice:offer", {
+      const targetSocket = io.sockets.sockets.get(targetId);
+
+      if (
+        !targetSocket ||
+        !targetSocket.rooms.has("virtual-office")
+      ) {
+        return null;
+      }
+
+      return targetSocket;
+    };
+
+    // Relay WebRTC offers.
+    socket.on("voice:offer", ({ to, offer } = {}) => {
+      if (!offer || offer.type !== "offer") return;
+
+      const targetSocket = getValidTarget(to);
+
+      if (!targetSocket) return;
+
+      targetSocket.emit("voice:offer", {
         from: socket.id,
         offer,
       });
@@ -86,15 +97,13 @@ function registerOfficeSocket(io) {
 
     // Relay WebRTC answers.
     socket.on("voice:answer", ({ to, answer } = {}) => {
-      if (typeof to !== "string" || !answer) return;
+      if (!answer || answer.type !== "answer") return;
 
-      const targetSocket = io.sockets.sockets.get(to);
+      const targetSocket = getValidTarget(to);
 
-      if (!targetSocket || !targetSocket.rooms.has("virtual-office")) {
-        return;
-      }
+      if (!targetSocket) return;
 
-      io.to(to).emit("voice:answer", {
+      targetSocket.emit("voice:answer", {
         from: socket.id,
         answer,
       });
@@ -102,20 +111,17 @@ function registerOfficeSocket(io) {
 
     // Relay ICE candidates.
     socket.on("voice:ice", ({ to, candidate } = {}) => {
-      if (typeof to !== "string" || !candidate) return;
+      if (!candidate) return;
 
-      const targetSocket = io.sockets.sockets.get(to);
+      const targetSocket = getValidTarget(to);
 
-      if (!targetSocket || !targetSocket.rooms.has("virtual-office")) {
-        return;
-      }
+      if (!targetSocket) return;
 
-      io.to(to).emit("voice:ice", {
+      targetSocket.emit("voice:ice", {
         from: socket.id,
         candidate,
       });
     });
-
 
     // Remove disconnected users.
     socket.on("disconnect", () => {
